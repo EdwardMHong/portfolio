@@ -366,6 +366,7 @@
     /* the research pop-up stacks on small screens */
     .study-left { flex: 0 0 44%; max-width: 44%; }
     .detail-scroll.study-right { max-height: none; overflow: visible; }      /* one scrollbar, on the pop-up itself */
+    @media (min-width:901px){ .study-right { align-self: center; } }
     @media (max-width:900px){
       .study-left { flex: none; max-width: 100%; width: 100%; }
       .detail-scroll { max-height: none; overflow: visible; }
