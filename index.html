@@ -7,6 +7,11 @@
 
   <!-- Tailwind CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Hold the first paint until Tailwind has styled the page, so the opening animation starts clean.
+    document.documentElement.classList.add('wait');
+    setTimeout(function(){ document.documentElement.classList.remove('wait'); }, 1800);
+  </script>
 
   <style>
     :root{
@@ -98,10 +103,10 @@
     .img-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(2,6,23,0.08); }
     .img-card img.thumb { width:100%; height:100%; display:block; object-fit:cover; }
 
-    .logo-square { width:160px; height:160px; flex:0 0 160px; display:flex; align-items:center; justify-content:center; background:var(--card); border-radius:12px; border:1px solid rgba(14,165,233,0.06); overflow:hidden; transition: background .25s ease, border-color .25s ease; }
+    .logo-square { width:140px; height:140px; flex:0 0 140px; display:flex; align-items:center; justify-content:center; background:var(--card); border-radius:12px; border:1px solid rgba(14,165,233,0.06); overflow:hidden; transition: background .25s ease, border-color .25s ease; }
     .logo-square img { width:100%; height:100%; object-fit:contain; padding:10px; display:block; }
 
-    @media (max-width:640px){ .logo-square { width:120px; height:120px; flex:0 0 120px; } }
+    @media (max-width:640px){ .logo-square { width:92px; height:92px; flex:0 0 92px; } .logo-square img { padding:7px; } }
 
     .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:90; }
     .overlay.show { display:flex; }
@@ -114,17 +119,40 @@
     .pill-nav a:hover{ background:rgba(37,99,235,0.06); transform:translateY(-2px); transition:all .18s ease; }
 
     .snapshot{ border-radius:12px; background: linear-gradient(180deg,#f8fbff,#eef6ff); min-height:180px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(30,64,175,0.06); overflow:hidden; transition: background .25s ease, border-color .25s ease; }
-    .snapshot img { width:55%; height:55%; object-fit:cover; border-radius:10px; transition: transform .18s ease; }
-    .snapshot img:hover { transform: scale(.99); }
+    .snapshot .photo { width:63%; border-radius:10px; overflow:hidden; }
+    .snapshot img { width:100%; height:auto; object-fit:cover; display:block; }
 
     .experience-card { cursor:pointer; transition: transform .12s ease; }
     .experience-card:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(2,6,23,0.06); }
     .experience-card:focus { outline: 3px solid rgba(37,99,235,0.12); }
 
-    .education-thumb { height:14rem; }
+    .education-thumb { height:15.5rem; }
+    @media (max-width:640px){ .education-thumb { height:12rem; } }
 
     #prototypes { margin-bottom:0; }
-    footer#contact { margin-top:1rem; }
+    footer#contact { margin-top:2.5rem; }
+
+    @media (min-width:640px){ .when { flex:none; max-width:56%; text-align:right; text-wrap:balance; } }
+
+    #zoomTitle { text-wrap:balance; }
+    #headerDownload { white-space:nowrap; }
+
+    @media (min-width:641px) and (max-width:1249px){ header .content { padding-right:80px; } }      /* the round button no longer covers "Contact" */
+    @media (min-width:768px) and (max-width:1023px){ .pill-nav { gap:7px !important; } .pill-nav a { padding:.45rem .6rem; font-size:15px !important; } }
+
+    /* phones: nothing may be wider than the screen */
+    .blobs { position:absolute; inset:0; overflow:hidden; z-index:-11; pointer-events:none; }
+    @media (max-width:640px){
+      .pill-nav a { padding:.45rem clamp(.4rem,calc(9.5vw - 28px),.75rem); font-size:14px !important; }
+      header .content > div { padding-right:56px; }                  /* room for the round button */
+      #prototypes .img-card { height:auto; aspect-ratio:712/310; }    /* the whole picture, not a crop of it */
+      .zoom-head { flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
+      .zoom-head > div { display:contents; }                         /* title beside Close, the rest below at full width */
+      .zoom-head h4 { flex:1 1 0; min-width:55%; font-size:1.35rem; }
+      .zoom-head p { order:2; flex:0 0 100%; font-size:1rem; line-height:1.4; }
+      #headerDownload { order:3; margin-top:6px; }
+      .zoom-panel #zoomContent { min-height:30vh !important; }
+    }
 
     .detail-wrap { display:flex; gap:20px; align-items:flex-start; }
     @media (max-width:900px){ .detail-wrap { flex-direction:column; } }
@@ -156,6 +184,7 @@
     .detail-text { max-width: 720px; }
     .detail-text ul { margin-top: 8px; padding-left: 18px; }
     .detail-text ul li { margin-bottom: 6px; }
+    .detail-text ul li:not(.exp-list-item) { font-size: 17px !important; line-height: 1.5; }
 
     @media (max-width:420px){
       .detail-text, .text-sm { font-size:14.5px !important; }
@@ -194,16 +223,177 @@
     #darkToggle:hover + #darkToggleLabel { opacity: 1; transform: translateY(0); pointer-events: none; }
 
   </style>
+  <style>
+    /* ==========================================================================
+       MOTION. Everything in this block only adds movement.
+       Colours, lettering, cards and layout all come from the rules above.
+       ========================================================================== */
+
+    /* a real spring, written out as an easing curve (older browsers get the curve this page already used) */
+    :root { --spring: cubic-bezier(.22,.9,.35,1); }
+    @supports (transition-timing-function: linear(0, 1)) {
+      :root { --spring: linear(0, .036 2.4%, .147 5.3%, .56 12.6%, .755 16.5%, .905 20.6%, 1.008 25%, 1.063 29.6%, 1.081 34.7%, 1.071 41%, 1.019 54%, .998 63%, .993 71%, 1); }
+    }
+
+    html { scrollbar-gutter: stable; }                         /* the page no longer jumps sideways when a pop-up opens */
+    html.wait body { opacity: 0; }
+
+    /* ---- reveals: the script plays them, so the old transition is switched off ---- */
+    .reveal, .reveal.show { transform: none; transition: none; }
+    #hello .ch, #hello .wd { display: inline-block; white-space: pre; }
+    .rise { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .16em; margin-bottom: -.16em; }
+    .rise > span { display: inline-block; }
+
+    /* ---- top menu: the blue button slides to whatever you point at ---- */
+    #topnav.glides { position: relative; }
+    #topnav.glides > a { text-decoration: none; }
+    #topnav.glides > a:last-of-type { background: transparent; color: inherit; }
+    #topnav .over { position: absolute; inset: -8px -16px; padding: 8px 16px; display: flex; gap: 1.5rem; align-items: center; background: var(--primary); color: #fff; pointer-events: none; }
+    #topnav .over span:last-child { padding: .25rem .75rem; }
+
+    /* ---- hero pills: one soft highlight glides between them ---- */
+    .pill-nav { position: relative; }
+    .pill-nav a, .pill-nav a:hover { transform: none; transition: scale .5s var(--spring); }
+    .pill-nav.glides a:hover { background: transparent; }
+    .pill-nav a:active { scale: .93; transition-duration: .08s; }
+    .pill-nav .hl { position: absolute; left: 0; top: 0; border-radius: 9999px; background: rgba(37,99,235,.12); pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+    :root.dark-mode .pill-nav .hl { background: rgba(96,165,250,.18); }
+
+    /* ---- buttons: they lean toward the cursor (script) and give when pressed ---- */
+    .magnet { will-change: translate; transition: scale .55s var(--spring), box-shadow .25s ease; }
+    .magnet:hover { box-shadow: 0 8px 20px rgba(30,64,175,.14); }
+    .magnet:active { scale: .92; transition-duration: .08s; }
+    .magnet > .lbl { display: inline-block; }
+
+    /* the PDF buttons fill up while the file is really on its way */
+    a.loads { position: relative; overflow: hidden; --got: 0; }
+    a.loads .fill { position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: #fff; clip-path: inset(0 calc(100% - var(--got) * 100%) 0 0); pointer-events: none; }
+
+    /* ---- the round light/dark button squashes, and its sun folds into a moon ---- */
+    #darkToggle { view-transition-name: toggle; transition: scale .6s var(--spring), background .25s ease, border-color .25s ease; }
+    #darkToggle:hover { transform: none; }
+    #darkToggle:active { scale: 1.16 .8; transition-duration: .09s; }
+    #darkIcon * { transform-origin: 12px 12px; }
+    #darkIcon .disc { transform: scale(.49); transition: transform .7s var(--spring); }
+    #darkIcon .cut { transform: translate(11px,-11px); transition: transform .5s cubic-bezier(.3,0,.2,1); }
+    #darkIcon .rays { transition: transform .7s var(--spring), opacity .2s ease; }
+    #darkToggle:hover .rays { transform: rotate(45deg); }
+    @media (hover: none) { #darkToggleLabel { display: none; } }   /* it stayed on top of the text after a tap */
+    :root.dark-mode #darkIcon .disc, :root.dark-mode #darkIcon .cut { transform: none; }
+    :root.dark-mode #darkIcon .rays { transform: rotate(120deg) scale(0); opacity: 0; }
+    :root.dark-mode #darkToggle:hover #darkIcon { rotate: -14deg; }
+    #darkIcon { transition: rotate .6s var(--spring); }
+    ::view-transition { pointer-events: none; }               /* the button can be pressed again before the circle has finished */
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(toggle) { display: none; }
+    ::view-transition-new(toggle) { animation: none; }
+    ::view-transition-group(toggle) { z-index: 9; }
+    :root.swapping body, :root.swapping main *, :root.swapping header *, :root.swapping footer * { transition: none !important; }
+
+    /* ---- cards: same lift and shadow as before, plus a lean that follows how fast you cross them (script) ---- */
+    .experience-card { transition: box-shadow .3s ease; }
+    .experience-card:hover { transform: none; }
+    .img-card { transition: transform .6s var(--spring), box-shadow .3s ease, background .25s ease; }
+    .img-card img.thumb { transition: scale .9s cubic-bezier(.2,.8,.2,1); }
+    .img-card:hover img.thumb { scale: 1.045; }
+    .img-card:active { transform: translateY(-1px) scale(.985); transition-duration: .1s; }
+    .logo-square { transition: transform .7s var(--spring), background .25s ease, border-color .25s ease; }
+    .experience-card:hover .logo-square { transform: scale(1.05) rotate(-2.2deg); }
+
+    /* pictures: a soft placeholder stands in until the real one is ready, then hands over */
+    .waiting { position: relative; }
+    .waiting::before, .sk { background: linear-gradient(100deg, rgba(37,99,235,.05) 32%, rgba(37,99,235,.15) 50%, rgba(37,99,235,.05) 68%) 0 0/240% 100%; animation: shimmer 1.25s linear infinite; }
+    .waiting::before { content: ''; position: absolute; inset: 0; z-index: 1; }
+    .waiting img { opacity: 0; }
+    @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+    /* the goniometer picture: raw photo first, then a scan line leaves the processed one behind */
+    .img-card .raw { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 82%; visibility: hidden; }
+    .img-card .scan { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--primary); box-shadow: 0 0 14px 1px var(--primary); visibility: hidden; }
+    .img-card .scan::before { content: ''; position: absolute; inset: 0 2px 0 auto; width: 90px; background: linear-gradient(90deg, transparent, rgba(37,99,235,.28)); }
+
+    /* the diffraction gif plays while you point at it, and waits on its first frame otherwise */
+    .img-card .live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s ease, scale .9s cubic-bezier(.2,.8,.2,1); }
+    .img-card .live.on { opacity: 1; }
+    .img-card:hover .live { scale: 1.045; }
+
+    /* the blue markers beside the research and education cards send out a ring now and then */
+    .dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: var(--primary); opacity: 0; }
+    .dot.on::after { animation: ping 3.4s cubic-bezier(.1,.6,.3,1) infinite; }
+    @keyframes ping { 0% { transform: scale(1); opacity: .5; } 45%, 100% { transform: scale(3.6); opacity: 0; } }
+
+    /* the portrait can be picked up; it swings with your speed and springs home */
+    .snapshot { overflow: visible; }
+    .photo { position: relative; z-index: 1; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; will-change: transform; }
+    .photo:active { cursor: grabbing; }
+    .photo img { scale: 1.05; -webkit-user-drag: none; }
+
+    /* text links draw their underline from the left */
+    #contact p a { background: linear-gradient(currentColor, currentColor) 0 100%/0 1.5px no-repeat; transition: background-size .35s cubic-bezier(.3,0,.2,1); padding-bottom: 1px; }
+    #contact p a:hover, #contact p a:focus-visible { background-size: 100% 1.5px; }
+
+    /* ---- pop-ups: they grow out of what you pressed and go back into it (script) ---- */
+    .zoom-panel, .zoom-panel.show { transform: none; opacity: 1; transform-origin: 0 0; transition: background .25s ease, color .25s ease; }
+    .zoom-panel:focus { outline: none; }
+    /* they always fit the window, also on phones whose address bar comes and goes */
+    .zoom-panel { max-height: 94vh; max-height: 94dvh; }
+    .zoom-img { max-height: min(78vh, 94vh - 130px); max-height: min(78dvh, 94dvh - 130px); }
+    .captioned .zoom-img { max-height: min(78vh, 94vh - 195px); max-height: min(78dvh, 94dvh - 195px); }
+    #zoomContent { position: relative; overflow: hidden; }
+    #prevImgBtn, #nextImgBtn { padding: 0 6px; transition: translate .45s var(--spring); }
+    #prevImgBtn:hover { translate: -4px 0; } #nextImgBtn:hover { translate: 4px 0; }
+    #prevImgBtn:active, #nextImgBtn:active { scale: .8; }
+    #headerDownload { transition: scale .5s var(--spring); }
+    #headerDownload:hover { scale: 1.04; } #headerDownload:active { scale: .94; }
+    .slide { width: 100%; display: flex; justify-content: center; }
+    .slide.out { position: absolute; inset: 12px; align-items: center; width: auto; }
+    .slide .zoom-img, .grab { cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; will-change: transform; }
+    .slide .zoom-img:active, .grab:active { cursor: grabbing; }
+
+    /* the pages of a PDF: grey lines first, print after */
+    .pages { width: 100%; height: min(76vh, 94vh - 130px); height: min(76dvh, 94dvh - 130px); overflow: auto; overscroll-behavior: contain; }
+    @media (max-width:640px){ .pages { height: calc(94vh - 185px); height: calc(94dvh - 185px); } }
+    .page { position: relative; width: min(100%,900px); margin: 0 auto 16px; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(2,6,23,.12); }
+    .page canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .45s ease; }
+    .page.ready canvas { opacity: 1; }
+    .page .bones { position: absolute; inset: 0; padding: 7% 9%; display: flex; flex-direction: column; gap: 1.5%; transition: opacity .45s ease; }
+    .page.ready .bones { opacity: 0; }
+    .page.ready .sk { animation: none; }
+    .sk { border-radius: 5px; }
+    .page a { position: absolute; border-radius: 3px; }
+    .page a:hover { background: rgba(37,99,235,.14); }
+
+    /* the research pop-up stacks on small screens */
+    .study-left { flex: 0 0 44%; max-width: 44%; }
+    .detail-scroll.study-right { max-height: none; overflow: visible; }      /* one scrollbar, on the pop-up itself */
+    @media (max-width:900px){
+      .study-left { flex: none; max-width: 100%; width: 100%; }
+      .detail-scroll { max-height: none; overflow: visible; }
+      .study-right { padding-left: 0 !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; }
+    }
+  </style>
+  <noscript><style>.reveal { opacity:1; transform:none; }</style></noscript>
 </head>
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
 
   <button id="darkToggle" aria-pressed="false" title="Toggle dark mode" aria-label="Toggle dark mode">
-    <svg id="darkIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)"><circle cx="12" cy="12" r="4" fill="currentColor" style="color:var(--primary)"></circle></svg>
+    <svg id="darkIcon" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)">
+      <!-- one drawing for both icons: the disc grows and is bitten into a moon, the rays fold away -->
+      <mask id="moonCut"><rect width="24" height="24" fill="#fff"/><circle class="cut" cx="16.84" cy="7.16" r="6.2" fill="#000"/></mask>
+      <g mask="url(#moonCut)"><circle class="disc" cx="12" cy="12" r="9.8" fill="currentColor"/></g>
+      <path class="rays" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.2"/>
+    </svg>
   </button>
   <div id="darkToggleLabel">Dark mode</div>
 
-  <div aria-hidden="true">
+  <div aria-hidden="true" class="blobs">
     <div class="blob a" style="left:-6%; top:-8%; width:680px; height:420px; background: linear-gradient(135deg, rgba(37,99,235,0.18), rgba(99,102,241,0.08));"></div>
     <div class="blob b" style="right:3%; top:8%; width:520px; height:360px; background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(99,102,241,0.04));"></div>
   </div>
@@ -214,7 +404,7 @@
         <h1 class="text-xl font-bold">Edward Hong</h1>
         <p class="text-sm text-slate-600">Nanotechnology Engineering student, prototyping and materials R&amp;D</p>
       </div>
-      <nav class="hidden md:flex gap-6 text-sm items-center">
+      <nav id="topnav" class="hidden md:flex gap-6 text-sm items-center">
         <a href="#prototypes" class="hover:underline">Project</a>
         <a href="#research" class="hover:underline">Research</a>
         <a href="#experience" class="hover:underline">Work</a>
@@ -225,10 +415,10 @@
   </header>
 
   <main class="content max-w-6xl mx-auto px-6 pb-20">
-    <section class="grid md:grid-cols-2 gap-8 items-start py-8">
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-10 items-center py-10 md:py-12">
       <div class="reveal" id="hero-left">
-        <h2 class="text-4xl md:text-5xl font-extrabold leading-tight">Hello,<span class="text-[color:var(--primary)]"> I’m Edward.</span></h2>
-        <p class="mt-4 text-slate-600 max-w-xl">Hands-on materials R&amp;D, CAD prototyping, COMSOL and Python data pipelines. Comfortable across bench work (SEM, AFM, DSC), CAD, simulation, and Python automation.</p>
+        <h2 id="hello" class="text-[2.6rem] md:text-5xl xl:text-[3.45rem] font-extrabold leading-tight">Hello, <span class="text-[color:var(--primary)] whitespace-nowrap">I’m Edward.</span></h2>
+        <p class="mt-4 text-slate-600 max-w-xl md:text-[1.08rem] md:leading-relaxed">Hands-on materials R&amp;D, CAD prototyping, COMSOL and Python data pipelines. Comfortable across bench work (SEM, AFM, DSC), CAD, simulation, and Python automation.</p>
 
         <div class="mt-6 flex gap-3 items-center">
           <a href="#prototypes" class="inline-flex items-center px-4 py-2 bg-[color:var(--primary)] text-white rounded-md">See project</a>
@@ -236,7 +426,7 @@
         </div>
 
         <div class="mt-4">
-          <div class="pill-nav flex gap-3 items-center">
+          <div class="pill-nav flex flex-wrap gap-1.5 sm:gap-3 items-center">
             <a href="#prototypes">Project</a>
             <a href="#research">Research</a>
             <a href="#experience">Work</a>
@@ -247,7 +437,7 @@
 
       <div class="reveal" id="hero-right">
         <div class="snapshot flex-col p-0 items-center">
-          <img alt="Portrait" src="./sunset%20pic.jpg"/>
+          <div class="photo"><img alt="Portrait" src="./sunset%20pic.jpg" width="1875" height="1832" draggable="false"/></div>
         </div>
 
         <div class="mt-4 flex gap-3 justify-start">
@@ -257,15 +447,15 @@
       </div>
     </section>
 
-    <section id="prototypes" class="mt-10">
+    <section id="prototypes" class="mt-12">
       <div class="mb-6 reveal">
-        <h3 class="text-2xl md:text-3xl font-semibold">Prototype: Optical Contact Angle Goniometer</h3>
+        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Prototype: Optical Contact Angle Goniometer</h3>
         <p class="text-sm text-slate-600 mt-1">Hardware + automatic image processing</p>
       </div>
 
-      <div class="grid md:grid-cols-2 gap-6 items-center">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
-          <div class="text-lg font-semibold">Contact Angle Goniometer</div>
+          <div class="text-xl font-semibold">Contact Angle Goniometer</div>
           <p class="text-sm text-slate-600 mt-2">3D-printed mounts, low-cost imaging rig, and Python automation for sessile-drop contact angle measurement.</p>
 
           <ul class="mt-3 text-sm text-slate-600 list-disc list-inside">
@@ -278,6 +468,8 @@
         <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm flex flex-col items-center reveal">
           <div class="img-card h-56 w-full img-placeholder img-gallery" data-title="Contact Angle — gallery" data-images='[{"src":"./ca.png","title":"Post-automated processing"},{"src":"./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg","title":"Raw image from goniometer"}]' role="button" tabindex="0" aria-label="Open prototype gallery">
             <img class="thumb" alt="Contact angle thumbnail" src="./ca.png" loading="lazy">
+            <!-- the raw photo it was measured from; the scan wipes it away -->
+            <img class="raw" alt="" aria-hidden="true" src="./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg">
           </div>
 
           <div class="mt-4 text-sm text-slate-600 text-center">
@@ -287,17 +479,17 @@
       </div>
     </section>
 
-    <section id="research" class="mt-10 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
+    <section id="research" class="mt-14 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
       <div class="mb-4">
-        <h3 class="text-2xl md:text-3xl font-semibold">Research Paper</h3>
+        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Research Paper</h3>
         <p class="text-sm text-slate-600 mt-1">Publications and experiments</p>
       </div>
 
       <div class="space-y-4">
         <article class="relative pl-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-100 experience-card" data-full-id="research" tabindex="0" role="button" aria-label="Open research details">
-          <div class="absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
+          <div class="dot absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
 
-          <div class="flex items-center justify-between">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
             <div>
               <div class="font-semibold" style="line-height:1.1;">
                 <a href="https://doi.org/10.1039/D5TA08956E" target="_blank" rel="noreferrer" style="font-weight:700; text-decoration:underline; color:var(--text);">
@@ -307,11 +499,11 @@
               </div>
               <div class="text-sm text-slate-600">Surface-energy directed chemical gradients — DMAPS / MAA</div>
             </div>
-            <div class="text-sm text-slate-500">2024 • Waterloo, ON</div>
+            <div class="text-sm text-slate-500 md:whitespace-nowrap">2024 • Waterloo, ON</div>
           </div>
 
           <div class="mt-3">
-            <div class="grid md:grid-cols-2 gap-3 items-start">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <div class="img-card education-thumb img-placeholder" data-title="Hydrogel demo" role="button" tabindex="0" aria-label="Open Hydrogel preview">
                 <img class="thumb w-full h-auto" alt="Hydrogel Demo Pic" src="./Hydrogel%20Demo%20Pic.jpg" loading="lazy">
               </div>
@@ -328,24 +520,24 @@
       </div>
     </section>
 
-    <section id="experience" class="mt-12">
+    <section id="experience" class="mt-16">
       <div class="mb-6 reveal">
-        <h3 class="text-2xl md:text-3xl font-semibold">Work Experience</h3>
+        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Work Experience</h3>
         <p class="text-sm text-slate-600 mt-1">Roles and impacts</p>
       </div>
 
-      <div class="grid md:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="irradiant" tabindex="0" role="button" aria-label="Open Irradiant details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Research Assistant</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Research Assistant</div>
               <div class="text-sm text-slate-600">Irradiant Technologies Inc.</div>
             </div>
-            <div class="text-sm text-slate-500">05/2026 – 09/2026 • Waltham, MA</div>
+            <div class="when text-sm text-slate-500">05/2026 – 09/2026 • Waltham, MA</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="Irradiant Technologies Inc." src="./Irradiant%20Logo.jpg" loading="lazy">
             </div>
@@ -359,15 +551,15 @@
         </article>
 
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="york" tabindex="0" role="button" aria-label="Open York details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Research Assistant</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Research Assistant</div>
               <div class="text-sm text-slate-600">York University</div>
             </div>
-            <div class="text-sm text-slate-500">01/2026 – 04/2026 • Toronto, ON</div>
+            <div class="when text-sm text-slate-500">01/2026 – 04/2026 • Toronto, ON</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="York University" src="./yorku%20logo.jpg" loading="lazy">
             </div>
@@ -380,15 +572,15 @@
         </article>
 
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="h2nano" tabindex="0" role="button" aria-label="Open H2nano details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Material Science Specialist</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Material Science Specialist</div>
               <div class="text-sm text-slate-600">H2nano</div>
             </div>
-            <div class="text-sm text-slate-500">09/2024 – 04/2025 • Kitchener, ON</div>
+            <div class="when text-sm text-slate-500">09/2024 – 04/2025 • Kitchener, ON</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="H2nano" src="./h2nano%20logo.png" loading="lazy">
             </div>
@@ -402,15 +594,15 @@
         </article>
 
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="smartlab" tabindex="0" role="button" aria-label="Open SMART Lab details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Lab Assistant</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Lab Assistant</div>
               <div class="text-sm text-slate-600">SMART - Lab, University of Waterloo</div>
             </div>
-            <div class="text-sm text-slate-500">01/2024 – 04/2024 • Waterloo, ON</div>
+            <div class="when text-sm text-slate-500">01/2024 – 04/2024 • Waterloo, ON</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="UW logo" src="./UW%20logo.png" loading="lazy">
             </div>
@@ -424,15 +616,15 @@
         </article>
 
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="avanade" tabindex="0" role="button" aria-label="Open Avanade details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Concept Designer (Azure Engineering)</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Concept Designer (Azure Engineering)</div>
               <div class="text-sm text-slate-600">Avanade</div>
             </div>
-            <div class="text-sm text-slate-500">06/2023 – 08/2023 • Hamilton, ON (Remote)</div>
+            <div class="when text-sm text-slate-500">06/2023 – 08/2023 • Hamilton, ON (Remote)</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="Avanade" src="./avanade%20logo.png" loading="lazy">
             </div>
@@ -445,15 +637,15 @@
         </article>
 
         <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="amazon" tabindex="0" role="button" aria-label="Open Amazon details">
-          <div class="flex items-start justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
             <div>
-              <div class="font-semibold">Warehouse Associate</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Warehouse Associate</div>
               <div class="text-sm text-slate-600">Amazon</div>
             </div>
-            <div class="text-sm text-slate-500">06/2022 – 09/2022 • Hamilton, ON</div>
+            <div class="when text-sm text-slate-500">06/2022 – 09/2022 • Hamilton, ON</div>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 items-start">
+          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
             <div class="logo-square">
               <img alt="Amazon" src="./amazon%20logo.png" loading="lazy">
             </div>
@@ -467,21 +659,21 @@
       </div>
     </section>
 
-    <section id="education" class="mt-12 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
+    <section id="education" class="mt-16 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
       <div class="mb-4">
-        <h3 class="text-2xl md:text-3xl font-semibold">Education</h3>
+        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Education</h3>
         <p class="text-sm text-slate-600 mt-1">Academic highlights</p>
       </div>
 
       <div class="space-y-4">
         <article class="relative pl-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-100 experience-card" data-full-id="education-full" tabindex="0" role="button" aria-label="Open education details">
-          <div class="absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
-          <div class="flex items-center justify-between">
+          <div class="dot absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
             <div>
-              <div class="font-semibold">Honours Nanotechnology Engineering</div>
+              <div class="font-semibold text-[1.08rem] leading-snug">Honours Nanotechnology Engineering</div>
               <div class="text-sm text-slate-600">University of Waterloo</div>
             </div>
-            <div class="text-sm text-slate-500">09/2022 — Present • Waterloo, ON</div>
+            <div class="text-sm text-slate-500 md:whitespace-nowrap">09/2022 — Present • Waterloo, ON</div>
           </div>
 
           <div class="mt-3 text-sm text-slate-600 space-y-2">
@@ -508,7 +700,7 @@
 
     <div class="zoom-panel" id="zoomPanel" role="document" aria-labelledby="zoomTitle">
       <div class="p-4 md:p-6">
-        <div class="flex items-start justify-between gap-3">
+        <div class="zoom-head flex items-start justify-between gap-3">
           <div>
             <h4 id="zoomTitle" class="font-bold text-2xl md:text-3xl leading-tight mb-1">Preview</h4>
             <p id="zoomSub" class="text-lg text-slate-600">Click outside or press Esc to close</p>
@@ -533,7 +725,7 @@
 
   <footer id="contact" class="content max-w-6xl mx-auto px-6 mt-6 pb-10">
     <div class="mb-6 reveal">
-      <h3 class="text-2xl md:text-3xl font-semibold">Contact</h3>
+      <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Contact</h3>
       <p class="text-sm text-slate-600 mt-1">Open to collaboration, conversation, and new ideas.</p>
     </div>
 
@@ -545,14 +737,16 @@
     <div class="mt-8 text-center text-sm text-slate-500 reveal">2025-2026</div>
   </footer>
 
-  <!-- canvas script (unchanged) -->
+  <!-- Background network: same dots, lines and colours. It now answers the cursor, the scroll and a click. -->
   <script>
   (function(){
     const canvas = document.getElementById('bgCanvas');
     if(!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: true });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
 
-    let w = 0, h = 0, DPR = Math.max(1, window.devicePixelRatio || 1);
+    let w = 0, h = 0;
     function resize() {
       w = canvas.clientWidth || window.innerWidth;
       h = canvas.clientHeight || window.innerHeight;
@@ -560,8 +754,6 @@
       canvas.height = Math.floor(h * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
-
-    window.addEventListener('resize', function(){ resize(); initParticles(); }, { passive: true });
     resize();
 
     const AREA = Math.max(300000, w * h);
@@ -569,19 +761,35 @@
     const COUNT = Math.max(28, BASE);
 
     const particles = [];
-    const mouse = { x: w/2, y: h/2, active:false, time:0 };
+    const waves = [];
+    // the cursor (or finger). 'pull' eases in and out, so the dots part gently instead of jumping
+    const mouse = { x: w/2, y: h/2, active: false, pull: 0 };
+    let push = 0;                                   // how far the page has just been scrolled
 
     function rand(min, max){ return min + Math.random() * (max - min); }
 
-    function getNodeColorRGB() {
-      const v = getComputedStyle(document.documentElement).getPropertyValue('--node-color') || '99,102,241';
-      return v.trim();
+    let look = { rgb: '99,102,241', node: 1, line: 1 };
+    function readLook() {
+      const s = getComputedStyle(document.documentElement);
+      look = {
+        rgb: s.getPropertyValue('--node-color').trim() || '99,102,241',
+        node: parseFloat(s.getPropertyValue('--node-alpha-mult')) || 1,
+        line: parseFloat(s.getPropertyValue('--line-alpha-mult')) || 1
+      };
     }
-    function getAlphaMult() {
-      return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--node-alpha-mult')) || 1;
-    }
-    function getLineAlphaMult() {
-      return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-alpha-mult')) || 1;
+    readLook();
+
+    /* The page opens on a graphene sheet: a honeycomb that grows outward from the greeting.
+       When the drop at the end of the headline lands, the sheet lets go and becomes the usual loose network. */
+    let bond = 0;
+    function honeycomb(n) {
+      bond = Math.sqrt(w * h * 1.12 / (n * 1.299));
+      const pts = [], R3 = Math.sqrt(3), cx = w * .5, cy = h * .5;
+      for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) for (const b of [0, 1]) {
+        const x = cx + bond * (R3 * i + R3 / 2 * j), y = cy + bond * (1.5 * j + b) - bond * .5;
+        pts.push({ x, y, d: ((x - cx) / w) ** 2 + ((y - cy) / h) ** 2 });
+      }
+      return pts.sort((a, b) => a.d - b.d).slice(0, n);
     }
 
     class NodeLocal {
@@ -596,27 +804,32 @@
         this.r = rand(1.2, 3.0);
         this.alpha = rand(0.06, 0.22);
         this.maxDisp = rand(46, 110);
+        this.held = 0;                              // 1 while it sits in the honeycomb
+        this.born = 1;
+        this.lit = 0;                               // glows for a moment when a wave passes
       }
 
       step(dt) {
-        const k = 0.010;
-        const dx = this.x0 - this.x;
-        const dy = this.y0 - this.y;
-        const noise = 0.09 * (Math.sin((this.x0 + this.y0) * 0.001 + performance.now()*0.00055));
+        const k = this.held ? 0.03 : 0.010;
+        const dx = (this.held ? this.lx : this.x0) - this.x;
+        const dy = (this.held ? this.ly : this.y0) - this.y;
+        const noise = this.held ? 0.02 : 0.09 * (Math.sin((this.x0 + this.y0) * 0.001 + performance.now()*0.00055));
         this.vx += (dx * k + noise * (Math.random()-0.5));
         this.vy += (dy * k + noise * (Math.random()-0.5));
 
-        if (mouse.active) {
+        if (mouse.pull > 0.01) {
           const mx = this.x - mouse.x;
           const my = this.y - mouse.y;
           const dist = Math.sqrt(mx*mx + my*my) + 0.0001;
           const R = 220;
           if (dist < R) {
-            const strength = (1 - (dist / R)) * 2.4;
-            this.vx += (mx / dist) * strength * 1.6;
-            this.vy += (my / dist) * strength * 1.6;
+            const strength = (1 - (dist / R)) * 1.15 * mouse.pull;
+            this.vx += (mx / dist) * strength;
+            this.vy += (my / dist) * strength;
           }
         }
+        // bigger dots sit closer to you, so scrolling carries them further
+        this.vy -= push * 0.011 * this.r;
 
         this.vx *= 0.90;
         this.vy *= 0.90;
@@ -624,44 +837,54 @@
         this.x += this.vx * (dt || 1);
         this.y += this.vy * (dt || 1);
 
-        const ox = this.x - this.x0;
-        const oy = this.y - this.y0;
-        const od = Math.sqrt(ox*ox + oy*oy);
-        if (od > this.maxDisp) {
-          const back = (od - this.maxDisp) * 0.14;
-          this.vx -= (ox / od) * back;
-          this.vy -= (oy / od) * back;
+        if (!this.held) {
+          const ox = this.x - this.x0;
+          const oy = this.y - this.y0;
+          const od = Math.sqrt(ox*ox + oy*oy);
+          if (od > this.maxDisp) {
+            const back = Math.min(26, (od - this.maxDisp)) * 0.06;
+            this.vx -= (ox / od) * back;
+            this.vy -= (oy / od) * back;
+          }
         }
-
-        if (this.x < -60) this.x = w + 60;
-        if (this.x > w + 60) this.x = -60;
-        if (this.y < -60) this.y = h + 60;
-        if (this.y > h + 60) this.y = -60;
+        this.lit *= Math.pow(0.955, dt);
+        this.bound += ((this.held ? 1 : 0) - this.bound) * Math.min(1, 0.09 * dt);
       }
 
       draw(ctx, rgbStr, alphaMult) {
-        const colorBase = rgbStr || '99,102,241';
-        const alpha = Math.min(0.45, this.alpha * (alphaMult || 1));
+        const alpha = Math.min(0.62, (this.alpha * (alphaMult || 1) + this.bound * 0.10 + this.lit * 0.34) * this.born);
+        const r = this.r * (1 + this.lit * 0.7);
 
-        const glowRadius = this.r * 5.6;
+        const glowRadius = r * 5.6;
         const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, glowRadius);
-        g.addColorStop(0, `rgba(${colorBase},${Math.min(0.44, alpha * 0.88)})`);
-        g.addColorStop(0.35, `rgba(${colorBase},${Math.max(0.04, alpha * 0.5)})`);
+        g.addColorStop(0, `rgba(${rgbStr},${Math.min(0.44, alpha * 0.88)})`);
+        g.addColorStop(0.35, `rgba(${rgbStr},${Math.max(0.04 * this.born, alpha * 0.5)})`);
         g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g;
         ctx.fillRect(this.x - glowRadius, this.y - glowRadius, glowRadius*2, glowRadius*2);
 
         ctx.beginPath();
-        ctx.fillStyle = `rgba(${colorBase},${0.78})`;
+        ctx.fillStyle = `rgba(${rgbStr},${0.78})`;
         ctx.globalAlpha = Math.min(0.86, alpha * 1.05);
-        ctx.arc(this.x, this.y, this.r, 0, Math.PI*2);
+        ctx.arc(this.x, this.y, r, 0, Math.PI*2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
     }
 
-    function initParticles(){ particles.length = 0; for (let i=0;i<COUNT;i++) particles.push(new NodeLocal()); }
-    initParticles();
+    function initParticles(sheet){
+      particles.length = 0;
+      for (let i=0;i<COUNT;i++) { const p = new NodeLocal(); p.bound = 0; particles.push(p); }
+      if (!sheet) return;
+      // every dot takes the free place in the honeycomb nearest to where it will end up
+      const free = honeycomb(COUNT);
+      for (const p of particles) {
+        let best = 0, bd = Infinity;
+        free.forEach((q, i) => { const d = (q.x - p.x0) ** 2 + (q.y - p.y0) ** 2; if (d < bd) { bd = d; best = i; } });
+        const q = free.splice(best, 1)[0];
+        p.x = p.lx = q.x; p.y = p.ly = q.y; p.vx = p.vy = 0; p.held = 1; p.bound = 1; p.born = 0;
+      }
+    }
 
     function computeNearestNeighbors(k) {
       const neighbors = new Array(particles.length);
@@ -683,6 +906,15 @@
     let cachedNeighbors = null;
     let neighborTicker = 0;
 
+    function line(a, b, rgbStr, alpha, width) {
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(${rgbStr},${alpha})`;
+      ctx.lineWidth = width;
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
     function drawConnections(rgbStr, lineAlphaMult) {
       const TH = 160;
       ctx.save();
@@ -699,15 +931,9 @@
           const b = particles[list[j]];
           const dx = a.x - b.x, dy = a.y - b.y;
           const dist = Math.sqrt(dx*dx + dy*dy);
-          const alpha = Math.max(0, 0.20 * (1 - dist / (TH*1.1))) * (lineAlphaMult || 1);
-          if (alpha > 0.01) {
-            ctx.beginPath();
-            ctx.strokeStyle = `rgba(${rgbStr},${alpha})`;
-            ctx.lineWidth = 0.9;
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-          }
+          const loose = (1 - Math.min(a.bound, b.bound)) * Math.min(a.born, b.born);
+          const alpha = Math.max(0, 0.20 * (1 - dist / (TH*1.1))) * (lineAlphaMult || 1) * loose * (1 + (a.lit + b.lit) * 1.3);
+          if (alpha > 0.01) line(a, b, rgbStr, alpha, 0.9);
         }
       }
 
@@ -720,106 +946,503 @@
           const d2 = dx*dx + dy*dy;
           if (d2 < TH2*TH2) {
             const dist = Math.sqrt(d2);
-            const alpha = Math.max(0, 0.10 * (1 - dist/TH2)) * (lineAlphaMult || 1);
-            if (alpha > 0.008) {
-              ctx.beginPath();
-              ctx.strokeStyle = `rgba(${rgbStr},${alpha * 0.95})`;
-              ctx.lineWidth = 0.6 * Math.max(0.6, (1 - dist/TH2) + 0.25);
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
+            const held = Math.min(a.bound, b.bound), born = Math.min(a.born, b.born);
+            const alpha = Math.max(0, 0.10 * (1 - dist/TH2)) * (lineAlphaMult || 1) * (1 - held) * born * (1 + (a.lit + b.lit) * 1.3);
+            if (alpha > 0.008) line(a, b, rgbStr, alpha * 0.95, 0.6 * Math.max(0.6, (1 - dist/TH2) + 0.25));
+            // a bond of the honeycomb
+            if (held > 0.02 && a.held !== undefined && Math.hypot(a.lx - b.lx, a.ly - b.ly) < bond * 1.08)
+              line(a, b, rgbStr, 0.30 * held * born * (lineAlphaMult || 1), 1.1);
           }
         }
       }
 
+      // the network reaches for the cursor
+      if (mouse.pull > 0.02) for (const p of particles) {
+        const d = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+        if (d < 230) line(p, mouse, rgbStr, 0.24 * (1 - d / 230) * mouse.pull * (lineAlphaMult || 1) * p.born, 0.9);
+      }
       ctx.restore();
     }
 
-    let raf = null;
-    let last = performance.now();
-    function loop(now){
-      const dt = Math.min(1.8, (now - last) / 16.66);
-      last = now;
-
+    let raf = null, last = 0, began = 0, paused = false;
+    function frame(now, dt, real) {
       ctx.clearRect(0,0,w,h);
-
       const bg = ctx.createLinearGradient(0,0,0,h);
       bg.addColorStop(0, 'rgba(255,255,255,0.02)');
       bg.addColorStop(1, 'rgba(240,248,255,0.02)');
       ctx.fillStyle = bg;
       ctx.fillRect(0,0,w,h);
 
+      for (const p of particles) if (p.born < 1)
+        p.born = Math.min(1, Math.max(0, (now - began - Math.hypot(p.lx - w * .3, p.ly - h * .3) * .62) / 420));
+
+      for (const v of waves) {
+        v.r += v.speed * real;                      // keeps its pace on slow computers too
+        for (const p of particles) {
+          const dx = p.x - v.x, dy = p.y - v.y, d = Math.hypot(dx, dy) + .001;
+          if (d > v.r || v.hit.has(p)) continue;
+          v.hit.add(p); p.held = 0;
+          const kick = v.power * Math.max(.25, 1 - d / 1100);
+          p.vx += dx / d * kick; p.vy += dy / d * kick; p.lit = Math.min(1, p.lit + kick / 14);
+        }
+      }
+      for (let i = waves.length; i--;) if (waves[i].r > Math.hypot(w, h)) waves.splice(i, 1);
+
+      mouse.pull += ((mouse.active ? 1 : 0) - mouse.pull) * Math.min(1, .08 * dt);
       for (let p of particles) p.step(dt);
+      push = 0;
 
-      const rgbStr = getNodeColorRGB();
-      const alphaMult = getAlphaMult();
-      const lineMult = getLineAlphaMult();
-
-      drawConnections(rgbStr, lineMult);
-      for (let p of particles) p.draw(ctx, rgbStr, alphaMult);
-
+      drawConnections(look.rgb, look.line);
+      for (let p of particles) p.draw(ctx, look.rgb, look.node);
+    }
+    function loop(now){
+      const real = Math.min(9, (now - last) / 16.66), dt = Math.min(1.8, real);
+      last = now;
+      frame(now, dt, real);
       raf = requestAnimationFrame(loop);
     }
+    function run() { cancelAnimationFrame(raf); last = performance.now(); if (!calm && !paused) raf = requestAnimationFrame(loop); }
 
-    canvas.addEventListener('mousemove', function(e){
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
-      mouse.active = true;
+    function point(x, y) {
+      mouse.x = x; mouse.y = y; mouse.active = true;
       clearTimeout(mouse._t);
-      mouse._t = setTimeout(()=>{ mouse.active = false; }, 650);
-    }, { passive: true });
-
-    canvas.addEventListener('touchmove', function(e){
-      if (!e.touches || !e.touches[0]) return;
-      const t = e.touches[0];
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = t.clientX - rect.left;
-      mouse.y = t.clientY - rect.top;
-      mouse.active = true;
-      clearTimeout(mouse._t);
-      mouse._t = setTimeout(()=>{ mouse.active = false; }, 650);
-    }, { passive: true });
-
-    function start(){
-      resize();
-      initParticles();
-      cachedNeighbors = null;
-      cancelAnimationFrame(raf);
-      last = performance.now();
-      raf = requestAnimationFrame(loop);
+      mouse._t = setTimeout(()=>{ mouse.active = false; }, 1400);
     }
-    window.addEventListener('load', start);
-    window.addEventListener('orientationchange', start);
+    // The canvas sits behind the page and cannot receive the cursor itself, so the window listens for it.
+    window.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') point(e.clientX, e.clientY); }, { passive: true });
+    window.addEventListener('touchmove', e => { if (e.touches[0]) point(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    window.addEventListener('pointerdown', e => net.wave(e.clientX, e.clientY, 7), { passive: true });
+    document.addEventListener('pointerleave', () => { mouse.active = false; });
+
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => { const y = window.scrollY; push = Math.max(-90, Math.min(90, push + y - lastY)); lastY = y; }, { passive: true });
+
+    window.addEventListener('resize', function(){
+      const was = w; resize();
+      if (Math.abs(w - was) > 2) { initParticles(false); cachedNeighbors = null; }      // phones change height all the time while scrolling
+      if (calm) frame(0, 0, 0);
+    }, { passive: true });
+
+    window.net = {
+      // a ring that travels out from a point and nudges every dot it passes
+      wave(x, y, power) { if (!calm && !paused) waves.push({ x, y, r: 0, speed: 17, power: power || 9, hit: new Set() }); },
+      start(sheet) { began = performance.now(); initParticles(sheet && !calm); cachedNeighbors = null; run(); if (calm) frame(0, 0, 0); },
+      pause(on) { paused = on; run(); },
+      look() { readLook(); if (calm) frame(0, 0, 0); }
+    };
   })();
   </script>
 
-  <!-- Main scripts (modified research paragraphs and data) -->
+  <!-- Main scripts -->
   <script>
-    (function(){
-      var els = document.querySelectorAll('.reveal');
-      var obs = new IntersectionObserver(function(entries){
-        entries.forEach(function(e){ if (e.isIntersecting) { e.target.classList.add('show'); obs.unobserve(e.target); }});
-      }, { threshold: 0.12 });
-      els.forEach(function(el){ obs.observe(el); });
-    })();
+  (function(){
+    const ROOT = document.documentElement;
+    const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;            // visitors who asked their device for less motion get none of this
+    const mouseLike = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const make = (tag, props, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
 
-    var overlay = document.getElementById('overlay');
-    var zoomPanel = document.getElementById('zoomPanel');
-    var zoomContent = document.getElementById('zoomContent');
-    var zoomTitle = document.getElementById('zoomTitle');
-    var zoomSub = document.getElementById('zoomSub');
-    var zoomClose = document.getElementById('zoomClose');
-    var overlayBackdrop = document.getElementById('overlayBackdrop');
-    var prevBtn = document.getElementById('prevImgBtn');
-    var nextBtn = document.getElementById('nextImgBtn');
-    var headerDownload = document.getElementById('headerDownload');
+    /* ------------------------------------------------------------------
+       Springs. Everything that follows the hand runs on these.
+       ------------------------------------------------------------------ */
+    const moving = new Set();
+    let then = 0, awake = false;
+    function tick(now) {
+      const dt = clamp((now - then) / 1000, .001, .08);
+      then = now;
+      for (const step of moving) if (step(dt) === false) moving.delete(step);
+      if (moving.size) requestAnimationFrame(tick); else awake = false;
+    }
+    function move(step) {
+      moving.add(step);
+      if (!awake) { awake = true; then = performance.now(); requestAnimationFrame(tick); }
+    }
+    class Spring {
+      constructor(x = 0, k = 170, c = 16) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
+      step(dt) {
+        for (let n = Math.ceil(dt / .009), i = 0; i < n; i++) {
+          this.v += (-this.k * (this.x - this.to) - this.c * this.v) * dt / n;
+          this.x += this.v * dt / n;
+        }
+        return this.x;
+      }
+      get still() { return Math.abs(this.v) < .02 && Math.abs(this.x - this.to) < .004; }
+    }
+    // the same springs as easing curves, for one-shot moves
+    function curve(k, c) {
+      const s = new Spring(0, k, c), out = [0]; s.to = 1;
+      for (let i = 0; i < 110 && !(s.still && i > 12); i++) { s.step(1 / 60); out.push(+s.x.toFixed(4)); }
+      out.push(1);
+      const easing = `linear(${out})`;
+      return { easing: CSS.supports('transition-timing-function', easing) ? easing : 'cubic-bezier(.22,.9,.35,1)', duration: out.length * 1000 / 60 };
+    }
+    const SOFT = curve(130, 16), POP = curve(230, 13), GLIDE = { easing: 'cubic-bezier(.2,.8,.2,1)', duration: 780 };
+    const play = (el, frames, how) => el.animate(frames, { fill: 'backwards', ...how });
 
-    var gallery = [];
-    var galleryIndex = 0;
+    /* ------------------------------------------------------------------
+       Things arriving as you scroll
+       ------------------------------------------------------------------ */
+    let speed = 0, lastY = scrollY, lastT = 0;                                        // scrolling speed, in px per ms
+    addEventListener('scroll', () => {
+      const t = performance.now(), y = scrollY;
+      speed = t - lastT > 160 ? 0 : mix(speed, (y - lastY) / Math.max(6, t - lastT), .5);
+      lastY = y; lastT = t;
+    }, { passive: true });
 
-    var detailsMap = {
+    // headline words rise out of their own line; the plain text goes back in afterwards
+    function riseWords(el, delay) {
+      const text = el.textContent.trim();
+      el.replaceChildren(...text.split(/\s+/).flatMap((w, i) => [i ? ' ' : '', make('span', { className: 'rise' }, make('span', { textContent: w }))]));
+      const all = $$('.rise > span', el).map((s, i) => play(s, { transform: ['translateY(112%) rotate(6deg)', 'none'] }, { ...GLIDE, delay: delay + i * 60 }));
+      all.at(-1).finished.then(() => { el.textContent = text; }, () => { });
+    }
+
+    const PART = '.logo-square, .img-card, .space-y-2 > div, ul.list-disc > li, #research .mb-2, #contact .bg-white p';
+    function enterBlock(el) {
+      el.classList.add('show');
+      const dot = $('.dot', el);
+      if (dot) setTimeout(() => dot.classList.add('on'), 900);
+      if (calm) return;
+      const title = $('h3', el), side = el.getBoundingClientRect().left > innerWidth / 2 ? 90 : 0;
+      if (el.matches('.bg-white, section')) {
+        // cards lean back a little when they are scrolled in fast, then settle
+        const lean = clamp(-speed * 6, -15, 15);
+        play(el, { opacity: [0, 1, 1, 1], transform: [`perspective(1100px) translateY(58px) rotateX(${lean}deg) scale(.965)`, 'perspective(1100px) translateY(0px) rotateX(0deg) scale(1)'] }, { ...SOFT, delay: side });
+      }
+      if (title) {
+        riseWords(title, el.matches('section') ? 160 : 0);
+        const under = title.nextElementSibling;
+        if (under) play(under, { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { ...GLIDE, delay: 260 });
+      } else if (!el.matches('.bg-white')) play(el, { opacity: [0, 1], transform: ['translateY(14px)', 'none'] }, GLIDE);
+      if (dot) play(dot, { scale: [0, 1] }, { ...POP, delay: 520 });
+    }
+    function enterPart(el, delay) {
+      el.style.opacity = '';
+      if (calm) return;
+      if (el.matches('.logo-square')) play(el, { opacity: [0, 1, 1], scale: [.55, 1], rotate: ['-14deg', '0deg'] }, { ...POP, delay });
+      else if (el.matches('.img-card')) {
+        play(el, { opacity: [0, 1, 1], scale: [.94, 1] }, { ...SOFT, delay });
+        const img = $('img.thumb', el); if (img) play(img, { transform: ['scale(1.16)', 'none'] }, { ...GLIDE, duration: 1300, delay });
+      } else play(el, { opacity: [0, 1], transform: ['translateX(-14px)', 'none'] }, { ...GLIDE, duration: 620, delay });
+    }
+    function showAll() { for (const el of $$('.reveal')) el.classList.add('show'); for (const el of $$(PART)) el.style.opacity = ''; }
+    function watch(later) {
+      const blocks = $$('.reveal').filter(el => !el.id.startsWith('hero')), parts = blocks.flatMap(b => $$(PART, b));
+      const seen = new Map();                                                         // when each block came in
+      const eye = new IntersectionObserver(list => {
+        const now = performance.now();
+        list.sort((a, b) => parts.includes(a.target) - parts.includes(b.target));
+        const row = new Map();
+        for (const e of list) {
+          const el = e.target, gone = e.boundingClientRect.bottom < 0;
+          if (!e.isIntersecting && !gone) continue;
+          eye.unobserve(el);
+          if (gone) { if (parts.includes(el)) el.style.opacity = ''; else el.classList.add('show'); $('.dot', el)?.classList.add('on'); continue; }   // already scrolled past
+          if (!parts.includes(el)) { seen.set(el, now); enterBlock(el); continue; }
+          const block = el.closest('.reveal'), n = row.get(block) || 0, side = block.getBoundingClientRect().left > innerWidth / 2 ? 90 : 0;
+          row.set(block, n + 1);
+          enterPart(el, Math.max(0, 230 + side - (now - (seen.get(block) ?? now))) + n * 75);
+        }
+      }, { threshold: .14 });
+      for (const el of parts) if (!calm) el.style.opacity = 0;
+      setTimeout(() => { for (const el of [...blocks, ...parts]) eye.observe(el); }, later);          // on opening, the greeting goes first
+      addEventListener('beforeprint', showAll);
+    }
+
+    /* ------------------------------------------------------------------
+       The opening. The greeting springs up, then its full stop falls in like a
+       drop on the goniometer, and the landing shakes the background loose.
+       ------------------------------------------------------------------ */
+    function openPage() {
+      const left = $('#hero-left'), right = $('#hero-right'), hello = $('#hello');
+      left.classList.add('show'); right.classList.add('show');
+      if (calm) { net.start(false); return; }
+      const top = scrollY < innerHeight * .5;
+      net.start(top);
+      if (!top) return;
+
+      play($('header h1'), { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...GLIDE, delay: 60 });
+      play($('header p'), { opacity: [0, 1], transform: ['translateY(-10px)', 'none'] }, { ...GLIDE, delay: 140 });
+      $$('#topnav > a').forEach((a, i) => play(a, { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...POP, delay: 180 + i * 55 }));
+      const over = $('#topnav .over'); if (over) play(over, { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...POP, delay: 400 });
+      play($('#darkToggle'), { scale: [0, 1] }, { ...POP, delay: 520 });
+
+      // every letter keeps the exact place it has in the finished line
+      const plain = hello.innerHTML, letters = [];
+      const texts = []; for (const w = document.createTreeWalker(hello, NodeFilter.SHOW_TEXT); w.nextNode();) texts.push(w.currentNode);
+      const range = document.createRange();
+      const widths = texts.map(t => [...t.data].map((_, i) => { range.setStart(t, i); range.setEnd(t, i + 1); return range.getBoundingClientRect().width; }));
+      texts.forEach((t, k) => {
+        const out = document.createDocumentFragment(); let word = null;
+        [...t.data].forEach((c, i) => {
+          if (/\s/.test(c)) { out.append(c); word = null; return; }
+          if (!word) { word = make('span', { className: 'wd' }); out.append(word); }
+          const s = make('span', { className: 'ch', textContent: c }); s.style.width = widths[k][i] + 'px';
+          word.append(s); letters.push(s);
+        });
+        t.replaceWith(out);
+      });
+      const stop = letters.pop();
+      letters.forEach((s, i) => play(s, { opacity: [0, 1, 1, 1], transform: ['translateY(.95em) rotate(14deg) scale(.7)', 'none'] }, { ...POP, delay: 200 + i * 38 }));
+
+      const foot = make('i', {}); foot.style.cssText = 'display:inline-block;width:0;height:0'; stop.append(foot);
+      const box = stop.getBoundingClientRect(), base = foot.getBoundingClientRect().bottom; foot.remove();
+      stop.style.transformOrigin = `50% ${base - box.top}px`;
+      const land = 1080;
+      play(stop, [
+        { transform: 'translateY(-3.1em) scale(.86,1.2)', opacity: 0, easing: 'cubic-bezier(.5,0,.9,.5)' },
+        { transform: 'translateY(-2.7em) scale(.86,1.2)', opacity: 1, offset: .1, easing: 'cubic-bezier(.5,0,.95,.55)' },
+        { transform: 'translateY(0) scale(.86,1.2)', offset: .36, easing: 'ease-out' },
+        { transform: 'translateY(0) scale(2.1,.42)', offset: .44, easing: 'ease-in-out' },
+        { transform: 'translateY(-.2em) scale(.82,1.22)', offset: .6, easing: 'ease-in-out' },
+        { transform: 'translateY(0) scale(1.35,.74)', offset: .74, easing: 'ease-in-out' },
+        { transform: 'translateY(0) scale(.94,1.08)', offset: .87, easing: 'ease-in-out' },
+        { transform: 'none' }
+      ], { duration: 1050, delay: land }).finished.then(() => { hello.innerHTML = plain; }, () => { });
+      setTimeout(() => net.wave(box.left + box.width / 2, base, 11), land + 390);
+
+      play($('#hero-left > p'), { opacity: [0, 1], transform: ['translateY(18px)', 'none'] }, { ...GLIDE, delay: 560 });
+      $$('#hero-left .mt-6 > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], scale: [.7, 1] }, { ...POP, delay: 720 + i * 90 }));
+      $$('.pill-nav > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], transform: ['translateX(-22px)', 'none'] }, { ...POP, delay: 860 + i * 75 }));
+
+      const snap = $('.snapshot'), photo = $('.photo');
+      play(snap, { opacity: [0, 1, 1], transform: ['translateY(26px) scale(.95)', 'none'] }, { ...SOFT, delay: 240 });
+      play(photo, { opacity: [0, 1, 1, 1], transform: ['translateY(70px) rotate(-5deg) scale(.9)', 'none'] }, { ...POP, delay: 470 });
+      $$('#hero-right .mt-4 > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], scale: [.7, 1] }, { ...POP, delay: 900 + i * 90 }));
+    }
+
+    /* ------------------------------------------------------------------
+       Cards lean with the speed of the cursor and lie flat again when it rests
+       ------------------------------------------------------------------ */
+    function leans(el) {
+      const rx = new Spring(0, 140, 10), ry = new Spring(0, 140, 10), up = new Spring(0, 220, 15);
+      let vx = 0, vy = 0, at = null, over = false;
+      const max = clamp(2600 / el.offsetWidth, 1.8, 5);
+      const run = dt => {
+        vx *= Math.exp(-dt * 8); vy *= Math.exp(-dt * 8);
+        ry.to = over ? clamp(vx * 3.4, -max, max) : 0; rx.to = over ? clamp(-vy * 3.4, -max, max) : 0;
+        rx.step(dt); ry.step(dt); up.step(dt);
+        const flat = Math.abs(rx.x) + Math.abs(ry.x) < .02 && Math.abs(rx.v) + Math.abs(ry.v) < .1;
+        el.style.transform = flat ? (over || Math.abs(up.x) > .05 ? `translateY(${up.x.toFixed(2)}px)` : '') : `perspective(1000px) translateY(${up.x.toFixed(2)}px) rotateX(${rx.x.toFixed(3)}deg) rotateY(${ry.x.toFixed(3)}deg)`;
+        return !(flat && up.still && Math.abs(vx) + Math.abs(vy) < .02);
+      };
+      el.addEventListener('pointerenter', e => { over = true; at = e; up.to = -4; move(run); });
+      el.addEventListener('pointermove', e => {
+        const t = Math.max(1, e.timeStamp - at.timeStamp);
+        vx = mix(vx, (e.clientX - at.clientX) / t, .3); vy = mix(vy, (e.clientY - at.clientY) / t, .3); at = e;
+        move(run);
+      });
+      el.addEventListener('pointerleave', () => { over = false; up.to = 0; move(run); });
+    }
+    if (mouseLike && !calm) $$('.experience-card, #prototypes .bg-white').forEach(leans);
+
+    // Pick something up: it swings with your speed, and springs home unless 'thrown' takes it.
+    function grabbable(el, thrown) {
+      if (calm) return;
+      const x = new Spring(0, 170, 13), y = new Spring(0, 170, 13), turn = new Spring(0, 130, 8);
+      let g = null;
+      const run = dt => {
+        if (g) { g.v *= Math.exp(-dt * 11); turn.to = clamp(g.v * 11, -17, 17); }
+        x.step(dt); y.step(dt); turn.step(dt);
+        const home = !g && x.still && y.still && turn.still;
+        el.style.transform = home ? '' : `translate(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px) rotate(${turn.x.toFixed(2)}deg)`;
+        return !home;
+      };
+      el.addEventListener('pointerdown', e => {
+        if (e.button) return;
+        el.setPointerCapture(e.pointerId);
+        g = { x: e.clientX - x.x, y: e.clientY - y.x, lx: e.clientX, t: e.timeStamp, v: 0 };
+        x.k = y.k = 900; x.c = y.c = 56;
+      });
+      el.addEventListener('pointermove', e => {
+        if (!g) return;
+        g.v = mix(g.v, (e.clientX - g.lx) / Math.max(1, e.timeStamp - g.t), .35); g.lx = e.clientX; g.t = e.timeStamp;
+        x.to = e.clientX - g.x; y.to = e.clientY - g.y; if (Math.hypot(x.to, y.to) > 4) el.moved = true;
+        move(run);
+      });
+      const let_go = () => {
+        if (!g) return;
+        const v = g.v; g = null; turn.to = 0; x.k = y.k = 170; x.c = y.c = 13;
+        if (thrown && thrown(x.to, v)) return moving.delete(run);
+        x.to = y.to = 0; move(run); setTimeout(() => { el.moved = false; }, 0);
+      };
+      el.addEventListener('pointerup', let_go); el.addEventListener('pointercancel', let_go);
+      el.addEventListener('dragstart', e => e.preventDefault());
+    }
+    const photo = $('.photo');
+    grabbable(photo);
+    // the view inside the photo shifts slightly with the cursor, like looking through a window
+    if (mouseLike && !calm) {
+      const img = $('img', photo), px = new Spring(0, 60, 14), py = new Spring(0, 60, 14);
+      const run = dt => { px.step(dt); py.step(dt); img.style.translate = `${px.x.toFixed(2)}px ${py.x.toFixed(2)}px`; return !(px.still && py.still); };
+      addEventListener('pointermove', e => {
+        if (scrollY > innerHeight) return;
+        px.to = (.5 - e.clientX / innerWidth) * 13; py.to = (.5 - e.clientY / innerHeight) * 11; move(run);
+      }, { passive: true });
+    }
+
+    /* ------------------------------------------------------------------
+       Menus and buttons
+       ------------------------------------------------------------------ */
+    // top menu: the blue button behind "Contact" slides under whatever you point at, and its text turns white as it passes
+    const nav = $('#topnav');
+    if (nav && !calm) {
+      const links = $$('a', nav), home = links.length - 1;
+      const over = make('div', { className: 'over' }, ...links.map(a => make('span', { textContent: a.textContent })));
+      over.setAttribute('aria-hidden', 'true'); nav.append(over); nav.classList.add('glides');
+      const l = new Spring(0, 200, 22), r = new Spring(0, 200, 22), press = new Spring(0, 420, 15);
+      const ends = i => { const a = links[i], pad = i === home ? 0 : 12; return [a.offsetLeft + 16 - pad, a.offsetLeft + 16 + a.offsetWidth + pad]; };
+      const draw = () => {
+        const W = over.offsetWidth, a = Math.min(l.x, r.x), b = Math.max(l.x, r.x), thin = 8 + clamp(Math.abs(l.v + r.v) / 520, 0, 4) + press.x;
+        over.style.clipPath = `inset(${thin.toFixed(2)}px ${(W - b + press.x * -1.4).toFixed(2)}px ${thin.toFixed(2)}px ${(a - press.x * 1.4).toFixed(2)}px round 6px)`;
+      };
+      const run = dt => { l.step(dt); r.step(dt); press.step(dt); draw(); return !(l.still && r.still && press.still); };
+      const jump = i => { [l.x, r.x] = [l.to, r.to] = ends(i); draw(); };
+      const to = i => {
+        const [a, b] = ends(i), right = a > l.x;                                     // the leading edge is quicker, so it stretches on the way
+        [l.k, r.k] = right ? [140, 400] : [400, 140]; l.c = 1.45 * Math.sqrt(l.k); r.c = 1.45 * Math.sqrt(r.k);
+        l.to = a; r.to = b; move(run);
+      };
+      links.forEach((a, i) => {
+        a.addEventListener('pointerenter', () => to(i)); a.addEventListener('focus', () => to(i));
+        a.addEventListener('pointerdown', () => { press.v = 90; move(run); });
+      });
+      nav.addEventListener('pointerleave', () => to(home)); nav.addEventListener('focusout', () => to(home));
+      new ResizeObserver(() => jump(home)).observe(nav);
+      jump(home);
+    }
+
+    // hero pills: a highlight glides from one to the next
+    const pills = $('.pill-nav');
+    if (pills && !calm) {
+      const hl = make('i', { className: 'hl' }); pills.append(hl); pills.classList.add('glides');
+      const x = new Spring(0, 260, 21), y = new Spring(0, 260, 21), wide = new Spring(0, 260, 21);
+      let on = false, off;
+      const run = dt => { x.step(dt); y.step(dt); wide.step(dt); hl.style.transform = `translate(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px)`; hl.style.width = wide.x.toFixed(1) + 'px'; return !(x.still && y.still && wide.still); };
+      const show = a => {
+        clearTimeout(off);
+        x.to = a.offsetLeft; y.to = a.offsetTop; wide.to = a.offsetWidth; hl.style.height = a.offsetHeight + 'px';
+        if (!on) { x.x = x.to; y.x = y.to; wide.x = wide.to; }
+        on = true; hl.style.opacity = 1; move(run);
+      };
+      const hide = () => { on = false; hl.style.opacity = 0; };
+      for (const a of $$('a', pills)) {
+        a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a));
+        a.addEventListener('pointerdown', () => { show(a); if (!mouseLike) off = setTimeout(hide, 900); });
+      }
+      pills.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); }); pills.addEventListener('focusout', hide);
+    }
+
+    // buttons lean toward a nearby cursor
+    const buttons = $$('#hero-left .mt-6 > a, #hero-right .mt-4 > a');
+    for (const b of buttons) b.replaceChildren(make('span', { className: 'lbl', textContent: b.textContent.trim() }));
+    if (mouseLike && !calm) {
+      const magnets = [...buttons, $('#darkToggle')].map(el => {
+        el.classList.add('magnet');
+        const m = { el, x: new Spring(0, 190, 12), y: new Spring(0, 190, 12) };
+        m.run = dt => {
+          m.x.step(dt); m.y.step(dt); el.style.translate = `${m.x.x.toFixed(2)}px ${m.y.x.toFixed(2)}px`;
+          for (const l of $$('.lbl', el)) l.style.translate = `${(m.x.x * .35).toFixed(2)}px ${(m.y.x * .35).toFixed(2)}px`;
+          return !(m.x.still && m.y.still);
+        };
+        return m;
+      });
+      addEventListener('pointermove', e => {
+        for (const m of magnets) {
+          const r = m.el.getBoundingClientRect(), cx = r.left + r.width / 2 - m.x.x, cy = r.top + r.height / 2 - m.y.x;
+          const dx = e.clientX - cx, dy = e.clientY - cy, gap = Math.max(Math.abs(dx) - r.width / 2, Math.abs(dy) - r.height / 2);
+          const pull = clamp(1 - gap / 30, 0, 1);
+          const tx = clamp(dx * .26, -10, 10) * pull, ty = clamp(dy * .34, -8, 8) * pull;
+          if (tx !== m.x.to || ty !== m.y.to) { m.x.to = tx; m.y.to = ty; move(m.run); }
+        }
+      }, { passive: true });
+    }
+
+    // arriving at a section from a menu: its title gives a small hop and the background answers
+    for (const a of $$('a[href^="#"]')) a.addEventListener('click', () => {
+      const goal = document.getElementById(a.hash.slice(1)); if (!goal || calm) return;
+      let was = -1, tries = 0;
+      const settled = setInterval(() => {
+        if (scrollY !== was && ++tries < 60) { was = scrollY; return; }
+        clearInterval(settled);
+        const t = $('h3', goal), r = t.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight) return;
+        t.animate({ transform: ['none', 'translateY(-9px)', 'none'], easing: ['cubic-bezier(.2,.8,.4,1)', 'cubic-bezier(.5,0,.6,1.6)'] }, 560);
+        net.wave(r.left + 40, r.top + r.height / 2, 7);
+      }, 90);
+    });
+
+    /* ------------------------------------------------------------------
+       Pictures
+       ------------------------------------------------------------------ */
+    // a soft placeholder until each picture is ready
+    for (const box of $$('.logo-square, .img-card, .photo')) {
+      const img = $('img', box);
+      if (img.complete && img.naturalWidth) continue;
+      box.classList.add('waiting');
+      const ready = () => { if (!box.classList.contains('waiting')) return; box.classList.remove('waiting'); if (!calm) img.animate({ opacity: [0, 1] }, { duration: 420, easing: 'ease-out' }); };
+      img.addEventListener('load', ready, { once: true }); img.addEventListener('error', ready, { once: true });
+    }
+
+    // the goniometer's raw photo is wiped away by a scan line, leaving the processed picture
+    const raw = $('.img-card .raw');
+    if (calm) raw.remove();
+    else {
+      const card = raw.parentElement, beam = card.appendChild(make('i', { className: 'scan' }));
+      raw.style.visibility = 'visible';
+      new IntersectionObserver(([e], eye) => {
+        if (!e.isIntersecting) return;
+        eye.disconnect();
+        const how = { duration: 1700, delay: 900, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'both' };
+        raw.animate({ clipPath: ['inset(0 0 0 0%)', 'inset(0 0 0 100%)'] }, how);
+        setTimeout(() => { beam.style.visibility = 'visible'; }, how.delay);
+        beam.animate({ left: ['0%', '100%'] }, how).finished.then(() => { beam.remove(); raw.remove(); }, () => { });
+      }, { threshold: .8 }).observe(card);
+    }
+
+    // the diffraction gif: still on its first frame, playing while you point at it (or while it is on screen, on a phone)
+    async function firstFrame(blob) {
+      const bitmap = await createImageBitmap(blob), c = make('canvas', { width: bitmap.width, height: bitmap.height });
+      c.getContext('2d').drawImage(bitmap, 0, 0);
+      return c.toDataURL('image/png');
+    }
+    const gifs = new Map();
+    for (const el of $$('.img-gif-poster')) {
+      const img = $('img', el), url = el.dataset.gif;
+      fetch(url).then(r => r.blob()).then(async blob => {
+        img.src = await firstFrame(blob);
+        gifs.set(url, URL.createObjectURL(blob));
+        if (calm) return;
+        const live = make('img', { className: 'live', alt: '' }); live.setAttribute('aria-hidden', 'true'); el.append(live);
+        const start = () => { live.src = gifs.get(url); live.classList.add('on'); }, stop = () => live.classList.remove('on');
+        if (mouseLike) { el.addEventListener('pointerenter', start); el.addEventListener('pointerleave', stop); el.addEventListener('focus', start); el.addEventListener('blur', stop); }
+        else new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop(), { threshold: .75 }).observe(el);
+      }).catch(() => { });                                                            // opened straight from a folder: the gif simply plays, as before
+    }
+
+    /* ------------------------------------------------------------------
+       The pop-up
+       ------------------------------------------------------------------ */
+    const overlay = document.getElementById('overlay');
+    const zoomPanel = document.getElementById('zoomPanel');
+    const zoomContent = document.getElementById('zoomContent');
+    const zoomTitle = document.getElementById('zoomTitle');
+    const zoomSub = document.getElementById('zoomSub');
+    const zoomClose = document.getElementById('zoomClose');
+    const overlayBackdrop = document.getElementById('overlayBackdrop');
+    const prevBtn = document.getElementById('prevImgBtn');
+    const nextBtn = document.getElementById('nextImgBtn');
+    const headerDownload = document.getElementById('headerDownload');
+    zoomPanel.tabIndex = -1;
+
+    let gallery = [];
+    let galleryIndex = 0;
+    let source = null, opener = null, busy = false;                                   // what the pop-up grew out of
+
+    const detailsMap = {
       "irradiant": {
         "title": "Research Assistant",
         "subtitle": "Irradiant Technologies Inc.",
@@ -914,7 +1537,16 @@
       }
     };
 
+    // where the panel starts from (or goes back to): the pressed card, picture or button
+    function seat(r) {
+      const p = zoomPanel.getBoundingClientRect(), s = r.width / p.width, cut = Math.max(-80, p.height - r.height / s);
+      return { transform: `translate(${r.left - p.left}px, ${r.top - p.top}px) scale(${s})`, clipPath: `inset(-80px -80px ${cut}px -80px round ${Math.min(40, 14 / s)}px)` };
+    }
+    const FREE = { transform: 'none', clipPath: 'inset(-80px -80px -80px -80px round 14px)' };
+    const isCard = el => el && el.matches('.experience-card, .img-card');
+
     function openOverlay(title, content, opts) {
+      if (busy || overlay.classList.contains('show')) return;                          // one at a time
       opts = opts || {};
       zoomTitle.textContent = title || 'Preview';
       zoomSub.textContent = 'Click outside or press Esc to close';
@@ -928,428 +1560,340 @@
       headerDownload.style.display = 'none';
       headerDownload.href = '#';
       headerDownload.removeAttribute('download');
+      prevBtn.style.display = 'none';
+      nextBtn.style.display = 'none';
 
       if (Array.isArray(content)) {
         gallery = content.slice();
         renderGalleryImage(0);
-      } else if (typeof content === 'string') {
-        if (opts.filePreview) renderFilePreview(content, opts);
-        else renderSingle(content);
-      } else if (content instanceof Node) {
-        prevBtn.style.display = 'none';
-        nextBtn.style.display = 'none';
-        zoomContent.appendChild(content);
-      } else {
-        zoomContent.innerHTML = '<div style="padding:24px">No preview available</div>';
-        prevBtn.style.display = 'none';
-        nextBtn.style.display = 'none';
+      } else if (typeof content === 'string') renderSingle(content);
+      else zoomContent.appendChild(content);
+
+      if (opts.sub) zoomSub.textContent = opts.sub;
+      if (opts.download) {
+        headerDownload.href = opts.download.href; headerDownload.textContent = opts.download.label || 'Download';
+        if (opts.download.name) headerDownload.setAttribute('download', opts.download.name);
+        headerDownload.style.display = 'inline-block';
       }
 
-      overlay.classList.add('show');
-      setTimeout(function(){ zoomPanel.classList.add('show'); }, 10);
+      source = opts.from || null; opener = document.activeElement;
+      const first = $('img', zoomContent);
+      if (!first || first.complete) return rise();
+      busy = true;                                                                    // let the picture arrive first, but not for long
+      Promise.race([first.decode().catch(() => { }), wait(260)]).then(() => { busy = false; rise(); });
+    }
+
+    function rise() {
+      overlay.classList.add('show'); overlay.setAttribute('aria-hidden', 'false');
+      zoomPanel.classList.add('show'); zoomPanel.scrollTop = 0;
       document.body.style.overflow = 'hidden';
-    }
-
-    function renderSingle(url) {
-      prevBtn.style.display = 'none';
-      nextBtn.style.display = 'none';
-      zoomContent.innerHTML = '';
-      var img = document.createElement('img');
-      img.src = url;
-      img.className = 'zoom-img';
-      img.alt = zoomTitle.textContent || 'Preview';
-      var wrap = document.createElement('div');
-      wrap.style.width = '100%';
-      wrap.style.display = 'flex';
-      wrap.style.flexDirection = 'column';
-      wrap.style.alignItems = 'center';
-      wrap.style.gap = '10px';
-      wrap.appendChild(img);
-      zoomContent.appendChild(wrap);
-    }
-
-    function renderGalleryImage(index) {
-      if (!gallery || gallery.length === 0) return;
-      prevBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
-      nextBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
-
-      var item = gallery[index];
-      var url = (item && item.src) ? item.src : item;
-      var title = (item && item.title) ? item.title : zoomTitle.textContent || '';
-      zoomTitle.textContent = title;
-
-      zoomContent.innerHTML = '';
-      var img = document.createElement('img');
-      img.src = url;
-      img.className = 'zoom-img';
-      img.alt = title;
-      zoomContent.appendChild(img);
-    }
-
-    function renderFilePreview(fileUrl, opts) {
-      prevBtn.style.display = 'none';
-      nextBtn.style.display = 'none';
-      zoomContent.innerHTML = '';
-
-      var wrapper = document.createElement('div');
-      wrapper.style.width = '100%';
-      wrapper.style.display = 'flex';
-      wrapper.style.flexDirection = 'column';
-      wrapper.style.gap = '12px';
-
-      var embed = document.createElement('iframe');
-      embed.src = fileUrl;
-      embed.style.width = '100%';
-      embed.style.height = '78vh';
-      embed.style.border = '0';
-      wrapper.appendChild(embed);
-
-      zoomContent.appendChild(wrapper);
-
-      headerDownload.href = fileUrl;
-      if (opts.fileName) headerDownload.setAttribute('download', opts.fileName);
-      headerDownload.style.display = 'inline-block';
+      for (const el of document.body.children) if (el !== overlay && el.tagName !== 'SCRIPT') el.inert = true;
+      zoomPanel.focus({ preventScroll: true });
+      net.pause(true);
+      if (calm) return;
+      overlayBackdrop.animate({ opacity: [0, 1] }, { duration: 320, easing: 'ease-out' });
+      const r = source?.getBoundingClientRect();
+      if (r) {
+        zoomPanel.animate([seat(r), FREE], { duration: SOFT.duration * .8, easing: SOFT.easing });
+        if (isCard(source)) source.style.opacity = 0;                                 // the card itself is what opened
+        else zoomPanel.animate({ opacity: [0, 1, 1, 1] }, 420);
+      }
+      $$('.exp-list-item, .detail-text li, .detail-text p', zoomContent).forEach((el, i) => play(el, { opacity: [0, 1], transform: ['translateY(20px)', 'none'] }, { ...GLIDE, duration: 560, delay: 90 + i * 45 }));
+      const logo = $('.logo-square', zoomContent); if (logo) play(logo, { scale: [.6, 1], rotate: ['-10deg', '0deg'] }, { ...POP, delay: 50 });
+      $$('.study-left > *', zoomContent).forEach((el, i) => play(el, { opacity: [0, 1], transform: ['translateY(26px)', 'none'] }, { ...GLIDE, duration: 600, delay: 80 + i * 70 }));
     }
 
     function closeOverlay() {
-      zoomPanel.classList.remove('show');
-      setTimeout(function(){
-        overlay.classList.remove('show');
+      if (!overlay.classList.contains('show') || busy) return;
+      busy = true;
+      const from = source;
+      const done = () => {
+        busy = false;
+        overlay.classList.remove('show'); overlay.setAttribute('aria-hidden', 'true');
+        zoomPanel.classList.remove('show');
         zoomContent.innerHTML = '';
         gallery = [];
         galleryIndex = 0;
         document.body.style.overflow = '';
-        prevBtn.style.display = 'inline-block';
-        nextBtn.style.display = 'inline-block';
         headerDownload.style.display = 'none';
         zoomPanel.style.width = '';
-      }, 260);
+        for (const el of document.body.children) el.inert = false;
+        if (from) { from.style.opacity = ''; from.skin?.(0); }
+        opener?.focus?.({ preventScroll: true });
+        net.pause(false);
+      };
+      $('video', zoomContent)?.pause();
+      if (calm) return done();
+      const r = from?.getBoundingClientRect(), near = r && r.width && r.bottom > 0 && r.top < innerHeight;
+      const how = { duration: 380, easing: 'cubic-bezier(.45,0,.15,1)', fill: 'forwards' };
+      const back = zoomPanel.animate(near ? [FREE, seat(r)] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.96)', opacity: 0 }], how);
+      const fade = overlayBackdrop.animate({ opacity: [1, 0] }, { ...how, duration: 340 });
+      let thin;
+      if (near) {
+        thin = zoomPanel.animate({ opacity: [1, 0] }, { duration: 170, delay: 210, easing: 'linear', fill: 'forwards' });
+        if (isCard(from)) from.animate({ opacity: [0, 1] }, { duration: 170, delay: 190, fill: 'forwards' }).finished.then(a => { from.style.opacity = ''; a.cancel(); }, () => { });
+      }
+      back.finished.then(() => { done(); back.cancel(); fade.cancel(); thin?.cancel(); }, done);
+    }
+
+    // one picture on its slide; it can be dragged, and a flick in a gallery moves on to the next one
+    function slideFor(url, title) {
+      const img = make('img', { src: url, className: 'zoom-img', alt: title || 'Preview', draggable: false });
+      grabbable(img, (dx, v) => {
+        if (gallery.length < 2 || !(Math.abs(dx) > 110 || Math.abs(dx) > 26 && Math.abs(v) > .45)) return false;
+        go(dx < 0 ? 1 : -1); return true;
+      });
+      return make('div', { className: 'slide' }, img);
+    }
+    function renderSingle(url) {
+      zoomContent.replaceChildren(slideFor(url, zoomTitle.textContent));
+    }
+    function renderGalleryImage(index, dir) {
+      if (!gallery || gallery.length === 0) return;
+      prevBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
+      nextBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
+
+      const item = gallery[index];
+      zoomTitle.textContent = item.title || zoomTitle.textContent || '';
+      const old = $('.slide:not(.out)', zoomContent), slide = slideFor(item.src, item.title);
+      if (!old || !dir || calm) return zoomContent.replaceChildren(slide);
+
+      const img = $('img', slide), h0 = zoomContent.offsetHeight, was = $('img', old);
+      const swap = () => {
+        const held = was.style.transform || 'translate(0px,0px) rotate(0deg)', far = innerWidth * .55;
+        old.classList.add('out'); zoomContent.append(slide);
+        const h1 = zoomContent.offsetHeight;
+        zoomContent.animate({ height: [h0 + 'px', h1 + 'px'], minHeight: ['0px', '0px'] }, { duration: 420, easing: 'cubic-bezier(.3,0,.1,1)' });
+        was.animate({ transform: [held, `translate(${-dir * far}px,30px) rotate(${-dir * 13}deg)`], opacity: [1, 1, 0] }, { duration: 400, easing: 'cubic-bezier(.35,.1,.7,.6)', fill: 'forwards' }).finished.then(() => old.remove(), () => { });
+        img.animate({ transform: [`translate(${dir * far * .8}px,0) rotate(${dir * 9}deg)`, 'none'], opacity: [0, 1, 1] }, SOFT);
+        old.style.pointerEvents = 'none';
+      };
+      Promise.race([img.decode().catch(() => { }), wait(300)]).then(swap);
+    }
+    function go(step) {
+      if (gallery.length < 2) return;
+      galleryIndex = (galleryIndex + step + gallery.length) % gallery.length;
+      renderGalleryImage(galleryIndex, step);
     }
 
     zoomClose.addEventListener('click', closeOverlay);
     overlayBackdrop.addEventListener('click', closeOverlay);
     window.addEventListener('keydown', function(e){
       if (e.key === 'Escape') closeOverlay();
-      if (e.key === 'ArrowLeft' && gallery.length>1) { galleryIndex = (galleryIndex-1+gallery.length)%gallery.length; renderGalleryImage(galleryIndex); }
-      if (e.key === 'ArrowRight' && gallery.length>1) { galleryIndex = (galleryIndex+1)%gallery.length; renderGalleryImage(galleryIndex); }
+      if (e.key === 'ArrowLeft') go(-1);
+      if (e.key === 'ArrowRight') go(1);
     });
-    prevBtn.addEventListener('click', function(){ if (gallery.length>1) { galleryIndex = (galleryIndex-1+gallery.length)%gallery.length; renderGalleryImage(galleryIndex); }});
-    nextBtn.addEventListener('click', function(){ if (gallery.length>1) { galleryIndex = (galleryIndex+1)%gallery.length; renderGalleryImage(galleryIndex); }});
+    prevBtn.addEventListener('click', () => go(-1));
+    nextBtn.addEventListener('click', () => go(1));
 
-    async function makeGifPoster(gifUrl) {
-      try {
-        var resp = await fetch(gifUrl);
-        var blob = await resp.blob();
-        var bitmap = await createImageBitmap(blob);
-        var canvas = document.createElement('canvas');
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        var ctx = canvas.getContext('2d');
-        ctx.drawImage(bitmap, 0, 0);
-        return canvas.toDataURL('image/png');
-      } catch (err) {
-        console.warn('makeGifPoster failed', err);
-        return gifUrl;
-      }
-    }
+    // Enter and Space work on everything that acts as a button
+    for (const el of $$('[role="button"]')) el.addEventListener('keydown', ev => { if (ev.target === el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); el.click(); } });
 
-    document.addEventListener('DOMContentLoaded', function(){
-      var gifEls = document.querySelectorAll('.img-gif-poster');
-      gifEls.forEach(function(el){
-        var gif = el.dataset.gif;
-        var img = el.querySelector('img');
-        if (gif && img) {
-          makeGifPoster(gif).then(function(poster){
-            if (poster) img.src = poster;
-          }).catch(function(){ });
-        }
-      });
-
-      document.querySelectorAll('.reveal').forEach(function(el){
-        var rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight) el.classList.add('show');
-      });
-    });
-
+    const CITE = 'N. Bouzari et al., "Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy", 2026. DOI:10.1039/D5TA08956E';
     document.querySelectorAll('.img-placeholder').forEach(function(el){
       el.addEventListener('click', function(ev){
         ev.stopPropagation();
-
+        const title = el.dataset.title || 'Preview';
         if (el.closest('#research')) {
-          var img = el.querySelector('img');
-          if (img) {
-            var wrap = document.createElement('div');
-            wrap.style.width = '100%';
-            wrap.style.display = 'flex';
-            wrap.style.flexDirection = 'column';
-            wrap.style.alignItems = 'center';
-            wrap.style.gap = '10px';
-
-            var large = document.createElement('img');
-            large.src = img.src;
-            large.alt = img.alt || 'Research image';
-            large.className = 'zoom-img';
-            large.style.borderRadius = '10px';
-            wrap.appendChild(large);
-
-            var caption = document.createElement('div');
-            caption.style.fontSize = '13px';
-            caption.style.color = getComputedStyle(document.documentElement).getPropertyValue('--muted') || '#6b7280';
-            caption.style.textAlign = 'center';
-            caption.style.marginTop = '6px';
-            caption.style.fontStyle = 'italic';
-            caption.textContent = 'N. Bouzari et al., "Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy", 2026. DOI:10.1039/D5TA08956E';
-            wrap.appendChild(caption);
-
-            openOverlay('Hydrogel — image', wrap, { expandWidth: false });
-
-            prevBtn.style.display = 'none';
-            nextBtn.style.display = 'none';
-            headerDownload.style.display = 'none';
-            zoomSub.textContent = 'N. Bouzari et al. — 2026';
-            return;
-          }
+          const img = $('img.thumb', el), large = slideFor(img.src, img.alt);
+          const caption = make('div', { textContent: CITE });
+          caption.style.cssText = 'font-size:13px;color:var(--muted);text-align:center;margin-top:6px;font-style:italic';
+          const wrap = make('div', { className: 'captioned' }, large, caption);
+          wrap.style.cssText = 'width:100%;display:flex;flex-direction:column;align-items:center;gap:10px';
+          openOverlay('Hydrogel — image', wrap, { from: el, sub: 'N. Bouzari et al. — 2026' });
         }
-
-        if (el.classList.contains('img-gallery') && el.dataset.images) {
-          try {
-            var items = JSON.parse(el.dataset.images);
-            var prepared = items.map(function(it){ return (typeof it === 'string') ? { src: it, title: '' } : { src: it.src, title: it.title || '' }; });
-            openOverlay(el.dataset.title || 'Preview', prepared);
-            return;
-          } catch (err) { }
-        }
-        if (el.classList.contains('img-gif-poster') && el.dataset.gif) {
-          openOverlay(el.dataset.title || 'Preview', el.dataset.gif);
-          return;
-        }
-        var img = el.querySelector('img');
-        if (img) {
-          openOverlay(el.dataset.title || 'Preview', img.src);
-          return;
-        }
-        var svg = el.querySelector('svg');
-        if (svg) {
-          var clone = svg.cloneNode(true);
-          clone.setAttribute('width','100%');
-          clone.setAttribute('height','auto');
-          var wrap = document.createElement('div');
-          wrap.style.width = '100%';
-          wrap.style.display = 'flex';
-          wrap.style.justifyContent = 'center';
-          wrap.appendChild(clone);
-          openOverlay(el.dataset.title || 'Preview', wrap);
-          return;
-        }
-        openOverlay(el.dataset.title || 'Preview', '<div style="padding:24px">No preview available</div>');
+        else if (el.dataset.images) openOverlay(title, JSON.parse(el.dataset.images), { from: el });
+        else if (el.dataset.gif) openOverlay(title, gifs.get(el.dataset.gif) || el.dataset.gif, { from: el });
+        else openOverlay(title, $('img', el).src, { from: el });
       });
-      el.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') el.click(); });
     });
 
-    function buildDetailOverlay(detailKey, logoSrc, showLogo) {
-      var info = detailsMap[detailKey];
-      if (!info) return null;
-
-      var wrapper = document.createElement('div');
-      wrapper.className = 'detail-wrap';
-      wrapper.style.width = '100%';
-      wrapper.style.boxSizing = 'border-box';
-      wrapper.style.background = 'transparent';
-      wrapper.style.padding = '6px 0';
+    /* ---- the full descriptions ---- */
+    const PAPER = './Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy.pdf';
+    let paper = { href: 'https://doi.org/10.1039/D5TA08956E', label: 'Read the paper' };   // used until (or unless) the PDF is found next to this page
+    function buildDetailOverlay(detailKey, logoSrc) {
+      const info = detailsMap[detailKey];
+      const wrapper = make('div', { className: 'detail-wrap' });
+      wrapper.style.cssText = 'width:100%;box-sizing:border-box;background:transparent;padding:6px 0';
 
       if (detailKey === 'research') {
-        var left = document.createElement('div');
-        left.style.flex = '0 0 44%';
-        left.style.maxWidth = '44%';
-        left.style.display = 'flex';
-        left.style.flexDirection = 'column';
-        left.style.gap = '12px';
-        left.style.alignItems = 'stretch';
+        const left = make('div', { className: 'study-left' });
+        left.style.cssText = 'display:flex;flex-direction:column;gap:12px;align-items:stretch';
+        const img = make('img', { src: './Hydrogel%20Demo%20Pic.jpg', alt: 'Hydrogel Demo Pic' });
+        img.style.cssText = 'width:100%;height:auto;border-radius:10px;object-fit:cover';
+        const citation = make('div', { textContent: CITE });
+        citation.style.cssText = 'font-size:12px;color:var(--muted);margin-top:6px;font-style:italic';
+        const vid = make('video', { controls: true, playsInline: true, src: './Hydrogel%20Demo%20Vid.mp4' });
+        vid.style.cssText = 'width:100%;border-radius:10px;max-height:44vh';
+        left.append(img, citation, vid);
 
-        var img = document.createElement('img');
-        img.src = './Hydrogel%20Demo%20Pic.jpg';
-        img.alt = 'Hydrogel Demo Pic';
-        img.style.width = '100%';
-        img.style.height = 'auto';
-        img.style.borderRadius = '10px';
-        img.style.objectFit = 'cover';
-        left.appendChild(img);
-
-        var citation = document.createElement('div');
-        citation.style.fontSize = '12px';
-        citation.style.color = getComputedStyle(document.documentElement).getPropertyValue('--muted') || '#6b7280';
-        citation.style.marginTop = '6px';
-        citation.style.fontStyle = 'italic';
-        citation.textContent = 'N. Bouzari et al., "Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy", 2026. DOI:10.1039/D5TA08956E';
-        left.appendChild(citation);
-
-        var vid = document.createElement('video');
-        vid.controls = true;
-        vid.playsInline = true;
-        vid.style.width = '100%';
-        vid.style.borderRadius = '10px';
-        vid.style.maxHeight = '44vh';
-        vid.src = './Hydrogel%20Demo%20Vid.mp4';
-        left.appendChild(vid);
-
-        wrapper.appendChild(left);
-
-        var right = document.createElement('div');
-        right.className = 'detail-text detail-scroll';
-        right.style.flex = '1';
-        right.style.paddingLeft = '18px';
-        right.style.display = 'flex';
-        right.style.flexDirection = 'column';
-        right.style.justifyContent = 'center';
-
-        var paraHtml = '<p style="margin-bottom:14px; font-size:16px; line-height:1.6;">' + info.long_description + '</p>';
+        const right = make('div', { className: 'detail-text detail-scroll study-right' });
+        right.style.cssText = 'flex:1;padding-left:18px;display:flex;flex-direction:column;justify-content:center';
+        let paraHtml = '<p style="margin-bottom:14px; font-size:16px; line-height:1.6;">' + info.long_description + '</p>';
         paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">Characterization combined SEM and fluorescence imaging with COMSOL simulations to validate the proposed mechanisms that drive monomer migration and shape transformation.</p>';
         paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">The experimental protocol programs bending and complex shape morphing by establishing surface-energy directed monomer gradients (DMAPS/MAA), enabling reliable 2D→3D transformations useful for soft-robotics and responsive devices.</p>';
         paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">A short video demonstration illustrates the imaging rig, the staged experiments, and representative results (Hydrogel Demo Vid).</p>';
-
         right.innerHTML = paraHtml;
-        wrapper.appendChild(right);
-
-        headerDownload.href = './Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy.pdf';
-        headerDownload.setAttribute('download', 'Shape-change_hydrogels_2026.pdf');
-        headerDownload.style.display = 'inline-block';
-
-        return { node: wrapper, opts: { expandWidth: true } };
+        wrapper.append(left, right);
+        return wrapper;
       }
 
-      if (showLogo) {
-        var left = document.createElement('div');
-        left.style.flex = '0 0 auto';
-        left.style.display = 'flex';
-        left.style.alignItems = 'center';
-        left.style.justifyContent = 'center';
-        left.style.marginRight = '16px';
-        var logoBox = document.createElement('div');
-        logoBox.className = 'logo-square';
-        if (logoSrc) {
-          var img = document.createElement('img');
-          img.src = logoSrc;
-          img.alt = 'Logo';
-          logoBox.appendChild(img);
-        } else {
-          logoBox.innerHTML = '<div style="width:60%;height:60%;background:#eef2ff;border-radius:8px"></div>';
-        }
-        left.appendChild(logoBox);
-        wrapper.appendChild(left);
+      if (logoSrc) {
+        const left = make('div', {}, make('div', { className: 'logo-square' }, make('img', { src: logoSrc, alt: 'Logo' })));
+        left.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;justify-content:center;margin-right:16px';
+        wrapper.append(left);
       }
-
-      var right = document.createElement('div');
-      right.className = 'detail-text detail-scroll';
-      
-      // Determine if this is strictly an experience block to apply the CSS override class (Lines 915-919)
-      var isExp = (detailKey !== 'education-full' && detailKey !== 'research');
-      var listClass = isExp ? 'exp-list-item' : '';
-
-      var inner = '<ul style="margin-top:0; padding-left:18px;">';
-      info.items.forEach(function(item){ inner += '<li class="' + listClass + '" style="margin-bottom:10px;">' + item + '</li>'; });
-      inner += '</ul>';
-      
-      right.innerHTML = inner;
-      wrapper.appendChild(right);
-
+      const right = make('div', { className: 'detail-text detail-scroll' });
+      const list = make('ul', {}, ...info.items.map(item => {
+        const li = make('li', { className: detailKey === 'education-full' ? '' : 'exp-list-item', textContent: item });
+        li.style.marginBottom = '10px';
+        return li;
+      }));
+      list.style.cssText = 'margin-top:0;padding-left:18px';
+      right.append(list); wrapper.append(right);
       return wrapper;
     }
 
-    document.querySelectorAll('.experience-card, section#research .experience-card').forEach(function(card){
-      card.addEventListener('click', function(){
-        var key = card.dataset.fullId;
-        var logoImg = card.querySelector('.logo-square img') || card.querySelector('img');
-        var logoSrc = logoImg ? logoImg.src : null;
-
-        var showLogo = key !== 'education-full' && key !== 'research';
-        var built = buildDetailOverlay(key, logoSrc, showLogo);
-        if (!built) return;
-        var node, opts;
-        if (built.node) { node = built.node; opts = built.opts || {}; }
-        else { node = built; opts = {}; }
-
-        var infoForHeader = detailsMap[key];
-        var headerTitle = infoForHeader ? infoForHeader.title : '';
-        openOverlay(headerTitle, node, opts);
-
-        if (infoForHeader) {
-          zoomSub.textContent = (infoForHeader.subtitle ? infoForHeader.subtitle + ' • ' : '') + infoForHeader.date;
-        }
+    document.querySelectorAll('.experience-card').forEach(function(card){
+      card.addEventListener('click', function(e){
+        if (e.target.closest('a')) return;                                            // the paper's own link just opens the paper
+        const key = card.dataset.fullId, info = detailsMap[key], logo = $('.logo-square img', card), study = key === 'research';
+        openOverlay(info.title, buildDetailOverlay(key, logo && logo.src), {
+          from: card, expandWidth: study, sub: info.subtitle + ' • ' + info.date, download: study ? paper : null
+        });
       });
-      card.addEventListener('keydown', function(e){ if (e.key === 'Enter') card.click(); });
     });
+    // is the paper's PDF there? then the button downloads it, as it was meant to
+    $('[data-full-id="research"]').addEventListener('pointerenter', () => {
+      fetch(PAPER, { method: 'HEAD' }).then(r => { if (r.ok && /pdf/.test(r.headers.get('content-type') || '')) paper = { href: PAPER, name: 'Shape-change_hydrogels_2026.pdf' }; }).catch(() => { });
+    }, { once: true });
 
-    document.querySelectorAll('.img-gallery').forEach(function(el){
-      el.addEventListener('click', function(ev){
-        ev.stopPropagation();
+    /* ------------------------------------------------------------------
+       Resume and portfolio: the button fills as the file arrives, then the pages open out of it
+       ------------------------------------------------------------------ */
+    const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
+    let lib = null;
+    const reader = () => lib ||= import(LIB + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.mjs'; return m; });
+    const kept = new Map();
+    async function fetchFile(url, on) {
+      if (kept.has(url)) return kept.get(url);
+      const res = await fetch(url); if (!res.ok) throw new Error(res.status);
+      const size = +res.headers.get('content-length') || 0, parts = [], body = res.body.getReader();
+      let got = 0;
+      for (;;) {
+        const { done, value } = await body.read(); if (done) break;
+        parts.push(value); got += value.length; on(size ? Math.min(1, got / size) : 1 - 1 / (1 + got / 4e5));
+      }
+      const blob = new Blob(parts, { type: 'application/pdf' }); kept.set(url, blob);
+      return blob;
+    }
+    const bones = () => make('div', { className: 'bones' }, ...[34, 0, 88, 82, 90, 60, 0, 26, 86, 91, 78, 88, 40, 0, 30, 84, 90, 72, 87, 52, 0, 22, 90, 80, 66].map(w => {
+      const b = make('div', { className: w ? 'sk' : '' }); b.style.cssText = `width:${w}%;height:${w && w < 36 ? 2.6 : 1.5}%`; return b;
+    }));
+    async function drawPages(box, blob, name) {
+      const { getDocument } = await reader(), doc = await getDocument({ data: await blob.arrayBuffer() }).promise;
+      for (let n = 1; n <= doc.numPages; n++) {
+        if (!box.isConnected) return;
+        const page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
+        const sheet = n === 1 ? box.firstElementChild : box.appendChild(make('div', { className: 'page' }, bones()));
+        sheet.style.aspectRatio = `${base.width}/${base.height}`;
+        const view = page.getViewport({ scale: Math.max(1400, sheet.clientWidth * Math.min(2, devicePixelRatio || 1)) / base.width });
+        const c = make('canvas', { width: view.width, height: view.height }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${name}, page ${n} of ${doc.numPages}`);
+        sheet.append(c);
+        await page.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
+        sheet.classList.add('ready');
+        for (const a of await page.getAnnotations()) if (a.url) {
+          const [x1, y1, x2, y2] = base.convertToViewportRectangle(a.rect), link = make('a', { href: a.url, target: '_blank', rel: 'noreferrer', ariaLabel: a.url });
+          link.style.cssText = `left:${Math.min(x1, x2) / base.width * 100}%;top:${Math.min(y1, y2) / base.height * 100}%;width:${Math.abs(x2 - x1) / base.width * 100}%;height:${Math.abs(y2 - y1) / base.height * 100}%`;
+          sheet.append(link);
+        }
+      }
+    }
+    let asked = 0;
+    function readable(link, title, fileName) {
+      link.classList.add('loads');
+      const fill = make('span', { className: 'fill' }, make('span', { className: 'lbl', textContent: link.textContent.trim() })); fill.setAttribute('aria-hidden', 'true'); link.append(fill);
+      link.skin = v => link.style.setProperty('--got', v);
+      let pending = false;
+      for (const type of ['pointerenter', 'focus']) link.addEventListener(type, () => reader().catch(() => { lib = null; }), { once: true });
+      link.addEventListener('click', async e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault(); if (pending || overlay.classList.contains('show')) return; pending = true;
+        const url = link.getAttribute('href'), mine = ++asked;
+        let real = 0, shown = 0, full; const filled = new Promise(r => { full = r; });
+        const gauge = dt => { shown = Math.min(real, shown + dt * 2.8); link.skin(shown); if (shown >= 1) { full(); return false; } };
+        if (calm) full(); else move(gauge);
         try {
-          var items = JSON.parse(el.dataset.images);
-          var prepared = items.map(function(it){ return (typeof it==='string')? {src:it,title:''}: {src:it.src,title:it.title||''}; });
-          openOverlay(el.dataset.title || 'Preview', prepared);
+          reader().catch(() => { });
+          const blob = await fetchFile(url, v => { real = v; });
+          real = 1; await filled;
+          if (mine !== asked || overlay.classList.contains('show')) return link.skin(0);   // something else was opened meanwhile
+          const first = make('div', { className: 'page' }, bones()); first.style.aspectRatio = '612/792';
+          const box = make('div', { className: 'pages', tabIndex: 0 }, first);
+          openOverlay(title, box, { from: link, download: { href: url, name: fileName } });
+          await wait(calm ? 0 : 260);
+          await drawPages(box, blob, title);
         } catch (err) {
-          var img = el.querySelector('img.thumb');
-          if (img) openOverlay(el.dataset.title || 'Preview', img.src);
-        }
-      });
-      el.addEventListener('keydown', function(e){ if (e.key === 'Enter') el.click(); });
-    });
-
-    var resumeLink = document.getElementById('resumeLink');
-    var portfolioLink = document.getElementById('portfolioLink');
-    if (resumeLink) {
-      resumeLink.addEventListener('click', function(e){
-        e.preventDefault();
-        var url = resumeLink.getAttribute('href');
-        openOverlay('Resume — Preview', url, { filePreview: true, fileName: 'Edward Hong Resume - 2026.pdf' });
+          // no reader here: show the file in the browser's own viewer, the way this page did before
+          moving.delete(gauge); link.skin(0);
+          if (mine !== asked) return;
+          const frame = make('iframe', { src: url, title }); frame.className = 'pages'; frame.style.border = 0;
+          if (overlay.classList.contains('show')) zoomContent.replaceChildren(frame);
+          else openOverlay(title, frame, { from: link, download: { href: url, name: fileName } });
+        } finally { pending = false; }
       });
     }
-    if (portfolioLink) {
-      portfolioLink.addEventListener('click', function(e){
-        e.preventDefault();
-        var url = portfolioLink.getAttribute('href');
-        openOverlay('Portfolio — Preview', url, { filePreview: true, fileName: 'Edward Hong Portfolio - 2026.pdf' });
-      });
-    }
+    readable(document.getElementById('resumeLink'), 'Resume — Preview', 'Edward Hong Resume - 2026.pdf');
+    readable(document.getElementById('portfolioLink'), 'Portfolio — Preview', 'Edward Hong Portfolio - 2026.pdf');
 
+    /* ------------------------------------------------------------------
+       Light and dark: the new theme opens in a circle from the button
+       ------------------------------------------------------------------ */
     const toggle = document.getElementById('darkToggle');
     const toggleLabel = document.getElementById('darkToggleLabel');
-    const darkIcon = document.getElementById('darkIcon');
-    const ROOT = document.documentElement;
-
-    function renderToggleIcon(isDark) {
-      if (!darkIcon) return;
-      if (isDark) {
-        darkIcon.innerHTML = '<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" fill="currentColor"/>';
-        darkIcon.style.color = 'var(--primary)';
-        toggle.setAttribute('aria-pressed','true');
-      } else {
-        darkIcon.innerHTML = '<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>';
-        darkIcon.style.color = 'var(--primary)';
-        toggle.setAttribute('aria-pressed','false');
-      }
-      if (toggleLabel) toggleLabel.textContent = isDark ? 'Light mode' : 'Dark mode';
-    }
-
-    const stored = localStorage.getItem('eh_portfolio_darkmode');
-    const initialIsDark = stored === '1';
-    if (initialIsDark) ROOT.classList.add('dark-mode');
-    renderToggleIcon(initialIsDark);
+    const store = { get() { try { return localStorage.getItem('eh_portfolio_darkmode'); } catch { return null; } }, set(v) { try { localStorage.setItem('eh_portfolio_darkmode', v); } catch { } } };
 
     function setDarkMode(on, persist) {
-      if (on) ROOT.classList.add('dark-mode'); else ROOT.classList.remove('dark-mode');
-      renderToggleIcon(on);
-      if (persist) localStorage.setItem('eh_portfolio_darkmode', on ? '1' : '0');
+      ROOT.classList.toggle('dark-mode', on);
+      if (persist) store.set(on ? '1' : '0');
       toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+      toggleLabel.textContent = on ? 'Light mode' : 'Dark mode';
+      net.look();
     }
+    setDarkMode(store.get() === '1', false);
 
-    toggle.addEventListener('click', function(){
-      const isDark = ROOT.classList.contains('dark-mode');
-      setDarkMode(!isDark, true);
-    });
-    toggle.addEventListener('keydown', function(e){
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle.click(); }
+    let swaps = 0, wanted = ROOT.classList.contains('dark-mode');
+    function flip() {
+      const on = wanted = !wanted;                                                    // what was asked for last, even if the page has not caught up
+      const r = toggle.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      net.wave(x, y, 13);
+      if (calm || !document.startViewTransition) return setDarkMode(on, true);
+      const mine = ++swaps;
+      ROOT.classList.add('swapping');
+      const change = document.startViewTransition(() => setDarkMode(on, true));
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      change.ready.then(() => ROOT.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => { });
+      change.finished.finally(() => { if (mine === swaps) ROOT.classList.remove('swapping'); });
+    }
+    toggle.addEventListener('click', flip);
+    // while the circle is still opening, the browser hands every press to the page itself: pick up the ones on the button
+    addEventListener('click', e => {
+      if (e.target !== ROOT || !ROOT.classList.contains('swapping')) return;
+      const r = toggle.getBoundingClientRect();
+      if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 3) flip();
     });
 
+    /* ------------------------------------------------------------------
+       Start once Tailwind has laid the page out (or after a moment, if it cannot be reached)
+       ------------------------------------------------------------------ */
+    const began = performance.now();
+    (function start() {
+      const styled = getComputedStyle($('main')).maxWidth !== 'none';
+      if (!styled && performance.now() - began < 1500) return requestAnimationFrame(start);
+      ROOT.classList.remove('wait');
+      watch(!calm && scrollY < innerHeight * .5 ? 900 : 0); openPage();
+    })();
+  })();
   </script>
 </body>
 </html>
