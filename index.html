@@ -5,1896 +5,1272 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Edward Hong — Portfolio</title>
 
-  <!-- Tailwind CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // Hold the first paint until Tailwind has styled the page, so the opening animation starts clean.
+    // Hold the first paint until Tailwind has styled the page, and start in the theme this visitor chose last time.
     document.documentElement.classList.add('wait');
-    setTimeout(function(){ document.documentElement.classList.remove('wait'); }, 1800);
+    setTimeout(() => document.documentElement.classList.remove('wait'), 1800);
+    try { if (localStorage.getItem('eh_portfolio_darkmode') === '1') document.documentElement.classList.add('dark-mode'); } catch { }
   </script>
 
   <style>
-    :root{
+    /* ---------- colours ---------- */
+    :root {
       --primary: #1e40af;
-      --muted: #6b7280;
-      --card: #ffffff;
-      --bg-top: #ffffff;
-      --bg-bottom: #eef6ff;
       --text: #0f172a;
-      --faint: rgba(2,6,23,0.06);
-      --grid-opacity: 0.5;
-      --node-color: 99,102,241; /* rgb triple for canvas nodes (light) */
-      --node-alpha-mult: 1;
-      --line-alpha-mult: 1;
+      --soft: #475569;                /* descriptions */
+      --faint: #64748b;               /* dates */
+      --muted: #6b7280;
+      --card: #fff;
+      --line: #f1f5f9;
+      --edge: #e5e7eb;
+      --shadow: 0 1px 2px rgba(0,0,0,.05);
+      --lift: 0 10px 30px rgba(2,6,23,.06);
+      --stripe: rgba(255,255,255,.5);
+      --page: radial-gradient(1200px 400px at 10% 10%, rgba(37,99,235,.06), transparent 10%),
+              radial-gradient(900px 300px at 90% 80%, rgba(99,102,241,.03), transparent 12%), linear-gradient(#fff, #eef6ff 40%);
+      --small: 15px;
+      --dim: rgba(37,99,235,.05);
+      --spring: cubic-bezier(.22,.9,.35,1);      /* the script swaps in a real spring */
     }
-
     :root.dark-mode {
       --primary: #60a5fa;
+      --text: #e6eef9;
+      --soft: #cbd7f0;
+      --faint: #98abcf;
       --muted: #94a3b8;
       --card: #071022;
-      --bg-top: #050612;
-      --bg-bottom: #050612;
-      --text: #e6eef9;
-      --faint: rgba(255,255,255,0.04);
-      --grid-opacity: 0.22;
-      --node-color: 150,162,255;
-      --node-alpha-mult: 1.18;
-      --line-alpha-mult: 1.24;
+      --line: rgba(255,255,255,.04);
+      --edge: #111a2b;
+      --shadow: 0 12px 34px rgba(0,0,0,.45);
+      --lift: var(--shadow);
+      --stripe: rgba(255,255,255,.22);
+      --page: #050612;
     }
+    .dark-mode :is(section.card, .img-card, .logo-square, .snapshot, .pill-nav a, #zoomContent) { background: var(--card); border-color: var(--line); color: var(--text); }
 
-    html { scroll-behavior: smooth; }
-    * { box-sizing: border-box; }
-
-    body{
-      min-height:100vh;
-      margin:0;
-      color:var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-      position:relative;
-      overflow-x:hidden;
-      background:
-        radial-gradient(1200px 400px at 10% 10%, rgba(37,99,235,0.06), transparent 10%),
-        radial-gradient(900px 300px at 90% 80%, rgba(99,102,241,0.03), transparent 12%),
-        linear-gradient(180deg,var(--bg-top) 0%, var(--bg-bottom) 40%, #eef6ff 100%);
-      transition: background .45s ease, color .25s ease;
-    }
-
-    :root.dark-mode body {
-      background: var(--bg-top) !important;
-    }
-
-    #bgCanvas {
-      position:fixed;
-      inset:0;
-      width:100%;
-      height:100%;
-      z-index:-20;
-      pointer-events:none;
-      filter: blur(0.6px) saturate(.95) contrast(.95);
-      opacity: 1;
-      transition: filter .35s ease, opacity .35s ease;
-    }
-
-    body::before{
-      content:'';
-      position:fixed;
-      inset:0;
-      pointer-events:none;
-      background-image:
-        linear-gradient(135deg, rgba(255,255,255,var(--grid-opacity)) 25%, rgba(0,0,0,0) 25%, rgba(255,255,255,var(--grid-opacity)) 50%, rgba(0,0,0,0) 50%),
-        linear-gradient(135deg, rgba(255,255,255,calc(var(--grid-opacity) - 0.02)) 25%, rgba(0,0,0,0) 25%, rgba(255,255,255,calc(var(--grid-opacity) - 0.02)) 50%, rgba(0,0,0,0) 50%);
-      background-size: 28px 28px, 56px 56px;
-      opacity: .7;
-      z-index:-10;
-      mix-blend-mode: overlay;
-    }
-
-    .blob{ position:absolute; border-radius:28px; filter: blur(32px); opacity:.07; transform-origin:center; z-index:-11; pointer-events:none; }
-    @keyframes floatA { 0%{transform:translateY(0)}50%{transform:translateY(-36px) translateX(8px)}100%{transform:translateY(0)}}
-    @keyframes floatB { 0%{transform:translateY(0)}50%{transform:translateY(48px) translateX(-12px)}100%{transform:translateY(0)}}
-    .blob.a{ animation: floatA 9s linear infinite; } .blob.b{ animation: floatB 11s linear infinite; }
-
-    .content { position:relative; z-index:10; }
-
-    .reveal { opacity: 0; transform: translateY(10px); transition: all .55s cubic-bezier(.22,.9,.35,1); }
-    .reveal.show { opacity: 1; transform: translateY(0); }
-
-    .img-card { background: linear-gradient(180deg, rgba(37,99,235,0.04), rgba(37,99,235,0.01)); border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:pointer; position:relative; border:1px solid rgba(30,64,175,0.04); transition: transform .18s ease, box-shadow .18s ease, background .25s ease; }
-    .img-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(2,6,23,0.08); }
-    .img-card img.thumb { width:100%; height:100%; display:block; object-fit:cover; }
-
-    .logo-square { width:140px; height:140px; flex:0 0 140px; display:flex; align-items:center; justify-content:center; background:var(--card); border-radius:12px; border:1px solid rgba(14,165,233,0.06); overflow:hidden; transition: background .25s ease, border-color .25s ease; }
-    .logo-square img { width:100%; height:100%; object-fit:contain; padding:10px; display:block; }
-
-    @media (max-width:640px){ .logo-square { width:92px; height:92px; flex:0 0 92px; } .logo-square img { padding:7px; } }
-
-    .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:90; }
-    .overlay.show { display:flex; }
-    .overlay-backdrop { position:absolute; inset:0; background:rgba(2,6,23,0.6); backdrop-filter: blur(4px); transition: background .25s ease; }
-    .zoom-panel { position:relative; width:min(94%,1000px); max-height:94vh; overflow:auto; border-radius:14px; background:var(--card); color:var(--text); box-shadow: 0 20px 60px rgba(2,6,23,0.28); transform: translateY(10px) scale(.98); opacity:0; transition: transform .36s cubic-bezier(.2,.9,.3,1), opacity .26s ease, background .25s ease, color .25s ease; }
-    .zoom-panel.show { transform: translateY(0) scale(1); opacity:1; }
-    .zoom-img { width:100%; height:auto; max-height:78vh; object-fit:contain; display:block; border-radius:10px; background:linear-gradient(180deg,#eef2ff,#fff); }
-
-    .pill-nav a{ border: 1px solid rgba(30,64,175,0.08); padding: .5rem .9rem; border-radius:9999px; color:var(--primary); background:transparent; font-weight:600; display:inline-block; }
-    .pill-nav a:hover{ background:rgba(37,99,235,0.06); transform:translateY(-2px); transition:all .18s ease; }
-
-    .snapshot{ border-radius:12px; background: linear-gradient(180deg,#f8fbff,#eef6ff); min-height:180px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(30,64,175,0.06); overflow:hidden; transition: background .25s ease, border-color .25s ease; }
-    .snapshot .photo { width:63%; border-radius:10px; overflow:hidden; }
-    .snapshot img { width:100%; height:auto; object-fit:cover; display:block; }
-
-    .experience-card { cursor:pointer; transition: transform .12s ease; }
-    .experience-card:hover { transform: translateY(-4px); box-shadow: 0 10px 30px rgba(2,6,23,0.06); }
-    .experience-card:focus { outline: 3px solid rgba(37,99,235,0.12); }
-
-    .education-thumb { height:15.5rem; }
-    @media (max-width:640px){ .education-thumb { height:12rem; } }
-
-    #prototypes { margin-bottom:0; }
-    footer#contact { margin-top:2.5rem; }
-
-    @media (min-width:640px){ .when { flex:none; max-width:56%; text-align:right; text-wrap:balance; } }
-
-    #zoomTitle { text-wrap:balance; }
-    #headerDownload { white-space:nowrap; }
-
-    @media (min-width:641px) and (max-width:1249px){ header .content { padding-right:80px; } }      /* the round button no longer covers "Contact" */
-    @media (min-width:768px) and (max-width:1023px){ .pill-nav { gap:7px !important; } .pill-nav a { padding:.45rem .6rem; font-size:15px !important; } }
-
-    /* phones: nothing may be wider than the screen */
-    .blobs { position:absolute; inset:0; overflow:hidden; z-index:-11; pointer-events:none; }
-    @media (max-width:640px){
-      .pill-nav a { padding:.45rem clamp(.4rem,calc(9.5vw - 28px),.75rem); font-size:14px !important; }
-      header .content > div { padding-right:56px; }                  /* room for the round button */
-      #prototypes .img-card { height:auto; aspect-ratio:712/310; }    /* the whole picture, not a crop of it */
-      .zoom-head { flex-wrap:wrap; align-items:baseline; gap:2px 12px; }
-      .zoom-head > div { display:contents; }                         /* title beside Close, the rest below at full width */
-      .zoom-head h4 { flex:1 1 0; min-width:55%; font-size:1.35rem; }
-      .zoom-head p { order:2; flex:0 0 100%; font-size:1rem; line-height:1.4; }
-      #headerDownload { order:3; margin-top:6px; }
-      .zoom-panel #zoomContent { min-height:30vh !important; }
-    }
-
-    .detail-wrap { display:flex; gap:20px; align-items:flex-start; }
-    @media (max-width:900px){ .detail-wrap { flex-direction:column; } }
-    .detail-text { flex:1; color:var(--text); }
-    .detail-text h3 { margin-top:0; margin-bottom:8px; font-size:1.25rem; }
-    .detail-text .meta { color:var(--muted); margin-bottom:12px; }
-    .detail-scroll { max-height:74vh; overflow:auto; padding-right:6px; }
-
-    #headerDownload { display:none; text-decoration:none; padding:.45rem .8rem; border-radius:8px; background:var(--primary); color:#fff; font-weight:600; }
-    #headerDownload.secondary { background:#94a3b8; color:#fff; }
-
-    .detail-text,
-    .detail-text ul li,
-    .text-sm,
-    .img-card .thumb,
-    .pill-nav a {
-      font-size: 15px !important;
-      line-height: 1.45;
-    }
-
-    /* Added target specifically for Experience block list items to increase size */
-    .detail-text ul li.exp-list-item {
-      font-size: 20px !important;
-      line-height: 1.55;
-    }
-
-    .zoom-panel > div { padding: 12px !important; }
-    #zoomContent { padding: 12px !important; min-height: 48vh !important; }
-    .detail-text { max-width: 720px; }
-    .detail-text ul { margin-top: 8px; padding-left: 18px; }
-    .detail-text ul li { margin-bottom: 6px; }
-    .detail-text ul li:not(.exp-list-item) { font-size: 17px !important; line-height: 1.5; }
-
-    @media (max-width:420px){
-      .detail-text, .text-sm { font-size:14.5px !important; }
-      .zoom-panel { width: 96% !important; }
-      #zoomContent { min-height: 42vh !important; }
-      .detail-text ul li.exp-list-item { font-size: 18px !important; }
-    }
-
-    :root.dark-mode .bg-white { background: var(--card) !important; color: var(--text) !important; border-color: rgba(255,255,255,0.04) !important; box-shadow: 0 12px 34px rgba(0,0,0,0.45) !important; }
-    :root.dark-mode .text-slate-600 { color: #cbd7f0 !important; }
-    :root.dark-mode .text-slate-700 { color: #bfcfe8 !important; }
-    :root.dark-mode .text-slate-500 { color: #98abcf !important; }
-    :root.dark-mode .snapshot { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-color: rgba(255,255,255,0.03); }
-
-    :root.dark-mode .overlay-backdrop { background: rgba(1,2,6,0.8); }
-
-    :root.dark-mode .zoom-panel,
-    :root.dark-mode #zoomContent,
-    :root.dark-mode .img-card,
-    :root.dark-mode .logo-square,
-    :root.dark-mode section#education,
-    :root.dark-mode .snapshot,
-    :root.dark-mode .pill-nav a,
-    :root.dark-mode section#research,
-    :root.dark-mode .bg-white {
-      background: var(--card) !important;
-      border-color: rgba(255,255,255,0.04) !important;
-      color: var(--text) !important;
-    }
-
-    #darkToggle { position: fixed; right: 18px; top: 18px; z-index: 60; background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7)); border-radius: 9999px; padding: 6px; box-shadow: 0 6px 18px rgba(2,6,23,0.08); display: flex; align-items: center; gap: 8px; border: 1px solid rgba(2,6,23,0.06); cursor: pointer; width:46px; height:46px; justify-content:center; transition: transform .15s ease, background .25s ease, border-color .25s ease; }
-    #darkToggle:hover { transform: translateY(-3px); }
-    :root.dark-mode #darkToggle { background: linear-gradient(180deg, rgba(10,14,24,0.6), rgba(6,10,18,0.5)); border: 1px solid rgba(255,255,255,0.04); box-shadow: 0 6px 18px rgba(2,6,23,0.22); }
-    #darkToggle svg { width:20px; height:20px; display:block; }
-    #darkToggleLabel { position: fixed; right: 72px; top: 22px; z-index: 60; font-size: 13px; color: var(--muted); background: transparent; padding: 6px 10px; border-radius: 8px; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .14s ease, transform .14s ease; }
-    #darkToggle:hover + #darkToggleLabel { opacity: 1; transform: translateY(0); pointer-events: none; }
-
-  </style>
-  <style>
-    /* ==========================================================================
-       MOTION. Everything in this block only adds movement.
-       Colours, lettering, cards and layout all come from the rules above.
-       ========================================================================== */
-
-    /* a real spring, written out as an easing curve (older browsers get the curve this page already used) */
-    :root { --spring: cubic-bezier(.22,.9,.35,1); }
-    @supports (transition-timing-function: linear(0, 1)) {
-      :root { --spring: linear(0, .036 2.4%, .147 5.3%, .56 12.6%, .755 16.5%, .905 20.6%, 1.008 25%, 1.063 29.6%, 1.081 34.7%, 1.071 41%, 1.019 54%, .998 63%, .993 71%, 1); }
-    }
-
-    html { scrollbar-gutter: stable; }                         /* the page no longer jumps sideways when a pop-up opens */
+    /* ---------- the page and what moves behind it ---------- */
+    html { scroll-behavior: smooth; scrollbar-gutter: stable; }      /* no sideways jump when a pop-up opens */
     html.wait body { opacity: 0; }
+    body {
+      min-height: 100vh; position: relative; overflow-x: hidden; color: var(--text); background: var(--page); transition: background .45s ease, color .25s ease;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body::before {
+      --grid: linear-gradient(135deg, var(--stripe) 25%, transparent 25%, var(--stripe) 50%, transparent 50%);
+      content: ''; position: fixed; inset: 0; z-index: -10; pointer-events: none; opacity: .7; mix-blend-mode: overlay;
+      background: var(--grid) 0 0/28px 28px, var(--grid) 0 0/56px 56px;
+    }
+    #bgCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: -20; pointer-events: none;
+      filter: blur(.6px) saturate(.95) contrast(.95); background: linear-gradient(rgba(255,255,255,.02), rgba(240,248,255,.02));
+    }
+    .blobs { position: absolute; inset: 0; overflow: hidden; z-index: -11; pointer-events: none; }
+    .blob { position: absolute; border-radius: 28px; filter: blur(32px); opacity: .07; animation: float var(--time) linear infinite; }
+    @keyframes float { 50% { transform: translate(var(--to)); } }
 
-    /* ---- reveals: the script plays them, so the old transition is switched off ---- */
-    .reveal, .reveal.show { transform: none; transition: none; }
-    #hello .ch, #hello .wd { display: inline-block; white-space: pre; }
+    /* ---------- text ---------- */
+    main h3, footer h3 { font-size: 1.65rem; line-height: 1.25; font-weight: 600; }
+    @media (min-width: 768px) { main h3, footer h3 { font-size: 2.1rem; } }
+    @media (max-width: 420px) { :root { --small: 14.5px; } }
+    .sub, .when { font-size: var(--small); line-height: 1.25rem; color: var(--soft); }
+    .when { color: var(--faint); }
+    .points li + li { margin-top: .5rem; }
+    .points li::before { content: '• '; }
+    #contact .card p { font-size: var(--small); line-height: 1.25rem; color: #334155; }
+    .dark-mode #contact .card p { color: #bfcfe8; }
+    #contact p a { color: var(--primary); padding-bottom: 1px;
+      background: linear-gradient(currentColor, currentColor) 0 100%/0 1.5px no-repeat; transition: background-size .35s cubic-bezier(.3,0,.2,1); }
+    #contact p a:hover, #contact p a:focus-visible { background-size: 100% 1.5px; }      /* the underline is drawn from the left */
+
+    /* ---------- things arriving as you scroll (the script adds these classes) ---------- */
+    .reveal { opacity: 0; }
+    .reveal.show { opacity: 1; }
+    @media print { .reveal { opacity: 1 !important; } .fills span { background: none !important; color: inherit !important; } }
     .rise { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .16em; margin-bottom: -.16em; }
-    .rise > span { display: inline-block; }
+    .rise > span, #hello .ch, #hello .wd { display: inline-block; white-space: pre; }
 
-    /* ---- top menu: the blue button slides to whatever you point at ---- */
-    #topnav.glides { position: relative; }
-    #topnav.glides > a { text-decoration: none; }
-    #topnav.glides > a:last-of-type { background: transparent; color: inherit; }
-    #topnav .over { position: absolute; inset: -8px -16px; padding: 8px 16px; display: flex; gap: 1.5rem; align-items: center; background: var(--primary); color: #fff; pointer-events: none; }
-    #topnav .over span:last-child { padding: .25rem .75rem; }
-
-    /* ---- hero pills: one soft highlight glides between them ---- */
-    .pill-nav { position: relative; }
-    .pill-nav a, .pill-nav a:hover { transform: none; transition: scale .5s var(--spring); }
-    .pill-nav.glides a:hover { background: transparent; }
+    /* ---------- menus and buttons ---------- */
+    #topnav a, .over span { padding: .25rem .75rem; border-radius: .375rem; }
+    #topnav a:last-of-type, .over span:last-child { margin-left: .75rem; }
+    .over, .hl { position: absolute; inset: 0; pointer-events: none; }
+    .over { display: flex; background: var(--primary); color: #fff; }
+    .hl { background: rgba(37,99,235,.12); opacity: 0; transition: opacity .3s ease; }
+    .dark-mode .hl { background: rgba(96,165,250,.18); }
+    .pill-nav a { padding: .5rem .9rem; border: 1px solid rgba(30,64,175,.08); border-radius: 9999px;
+      color: var(--primary); font-size: 15px; line-height: 1.45; font-weight: 600; transition: scale .5s var(--spring); }
     .pill-nav a:active { scale: .93; transition-duration: .08s; }
-    .pill-nav .hl { position: absolute; left: 0; top: 0; border-radius: 9999px; background: rgba(37,99,235,.12); pointer-events: none; opacity: 0; transition: opacity .2s ease; }
-    :root.dark-mode .pill-nav .hl { background: rgba(96,165,250,.18); }
 
-    /* ---- buttons: they lean toward the cursor (script) and give when pressed ---- */
-    .magnet { will-change: translate; transition: scale .55s var(--spring), box-shadow .25s ease; }
+    /* these lean toward a nearby cursor (script) and give when pressed */
+    .magnet { translate: var(--mx, 0) var(--my, 0); will-change: translate; transition: scale .55s var(--spring), box-shadow .25s ease; }
+    .magnet span { display: inline-block; translate: calc(var(--mx, 0px) * .35) calc(var(--my, 0px) * .35); }
     .magnet:hover { box-shadow: 0 8px 20px rgba(30,64,175,.14); }
     .magnet:active { scale: .92; transition-duration: .08s; }
-    .magnet > .lbl { display: inline-block; }
 
-    /* the PDF buttons fill up while the file is really on its way */
-    a.loads { position: relative; overflow: hidden; --got: 0; }
-    a.loads .fill { position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: #fff; clip-path: inset(0 calc(100% - var(--got) * 100%) 0 0); pointer-events: none; }
+    /* white buttons that fill with blue from the left, as far as --got says: a file arriving, or the drop growing */
+    @property --got { syntax: '<number>'; inherits: true; initial-value: 0; }
+    .fills {
+      --to: calc(var(--got, 0) * 100%); display: block; border: 1px solid transparent; border-radius: .375rem; font-size: var(--small); line-height: 1.25rem;
+      background: linear-gradient(90deg, var(--primary) var(--to), transparent 0) border-box,
+                  linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(var(--edge), var(--edge)) border-box;
+    }
+    .fills span {
+      display: block; padding: .5rem .75rem; color: transparent;
+      background: linear-gradient(90deg, #fff var(--to), var(--text) 0); -webkit-background-clip: text; background-clip: text;
+    }
+    a.fills { transition: --got .35s linear, scale .55s var(--spring), box-shadow .25s ease; }
 
-    /* ---- the round light/dark button squashes, and its sun folds into a moon ---- */
-    #darkToggle { view-transition-name: toggle; transition: scale .6s var(--spring), background .25s ease, border-color .25s ease; }
-    #darkToggle:hover { transform: none; }
+    /* ---------- light and dark: the round button squashes, and its sun folds into a moon ---------- */
+    #darkToggle {
+      position: fixed; right: 18px; top: 18px; z-index: 60; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 9999px; view-transition-name: toggle;
+      background: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.7)); border: 1px solid rgba(2,6,23,.06); box-shadow: 0 6px 18px rgba(2,6,23,.08); transition: scale .6s var(--spring);
+    }
+    .dark-mode #darkToggle { background: linear-gradient(rgba(10,14,24,.6), rgba(6,10,18,.5)); border-color: var(--line); box-shadow: 0 6px 18px rgba(2,6,23,.22); }
     #darkToggle:active { scale: 1.16 .8; transition-duration: .09s; }
-    #darkIcon * { transform-origin: 12px 12px; }
-    #darkIcon .disc { transform: scale(.49); transition: transform .7s var(--spring); }
-    #darkIcon .cut { transform: translate(11px,-11px); transition: transform .5s cubic-bezier(.3,0,.2,1); }
-    #darkIcon .rays { transition: transform .7s var(--spring), opacity .2s ease; }
-    #darkToggle:hover .rays { transform: rotate(45deg); }
-    @media (hover: none) { #darkToggleLabel { display: none; } }   /* it stayed on top of the text after a tap */
-    :root.dark-mode #darkIcon .disc, :root.dark-mode #darkIcon .cut { transform: none; }
-    :root.dark-mode #darkIcon .rays { transform: rotate(120deg) scale(0); opacity: 0; }
-    :root.dark-mode #darkToggle:hover #darkIcon { rotate: -14deg; }
-    #darkIcon { transition: rotate .6s var(--spring); }
-    ::view-transition { pointer-events: none; }               /* the button can be pressed again before the circle has finished */
+    #darkToggleLabel { position: fixed; right: 72px; top: 22px; z-index: 60; padding: 6px 10px; font-size: 13px;
+      color: var(--muted); pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .14s ease, transform .14s ease; }
+    #darkToggle:hover + #darkToggleLabel { opacity: 1; transform: none; }
+    @media (hover: none) { #darkToggleLabel { display: none; } }      /* it would stay on top of the text after a tap */
+    #darkToggle::before, #darkToggle svg { grid-area: 1 / 1; width: 20px; height: 20px; }
+    #darkToggle::before {      /* the disc: it grows while a hole in its paint slides in and leaves a moon */
+      content: ''; clip-path: circle(4px); background: radial-gradient(circle, transparent 4.8px, var(--primary) 5.5px) 3.2px -23.2px / 40px 40px;
+      transition: clip-path .7s var(--spring), background-position .5s cubic-bezier(.3,0,.2,1), rotate .6s var(--spring);
+    }
+    .dark-mode #darkToggle::before { clip-path: circle(8.2px); background-position: -6px -14px; }
+    .dark-mode #darkToggle:hover::before { rotate: -14deg; }
+    #darkToggle path { stroke: var(--primary); transform-origin: 12px 12px; transition: transform .7s var(--spring), opacity .2s ease; }
+    #darkToggle:hover path { transform: rotate(45deg); }
+    .dark-mode #darkToggle path { transform: rotate(120deg) scale(0); opacity: 0; }
+    ::view-transition { pointer-events: none; }
     ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
     ::view-transition-old(toggle) { display: none; }
     ::view-transition-new(toggle) { animation: none; }
     ::view-transition-group(toggle) { z-index: 9; }
-    :root.swapping body, :root.swapping main *, :root.swapping header *, :root.swapping footer * { transition: none !important; }
+    .swapping :is(body, header *, main *, footer *) { transition: none !important; }      /* everything but the button's own icon */
 
-    /* ---- cards: same lift and shadow as before, plus a lean that follows how fast you cross them (script) ---- */
-    .experience-card { transition: box-shadow .3s ease; }
-    .experience-card:hover { transform: none; }
-    .img-card { transition: transform .6s var(--spring), box-shadow .3s ease, background .25s ease; }
-    .img-card img.thumb { transition: scale .9s cubic-bezier(.2,.8,.2,1); }
-    .img-card:hover img.thumb { scale: 1.045; }
-    .img-card:active { transform: translateY(-1px) scale(.985); transition-duration: .1s; }
-    .logo-square { transition: transform .7s var(--spring), background .25s ease, border-color .25s ease; }
+    /* ---------- the portrait: it can be picked up, and springs home ---------- */
+    .snapshot { display: flex; align-items: center; justify-content: center; min-height: 180px;
+      border-radius: 12px; border: 1px solid rgba(30,64,175,.06); background: linear-gradient(#f8fbff, #eef6ff); }
+    .photo { width: 63%; border-radius: 10px; overflow: hidden; position: relative; z-index: 1; }
+    .photo img { width: 100%; scale: 1.05; }
+    .photo, .zoom-img { cursor: grab; will-change: transform; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+    .photo:active, .zoom-img:active { cursor: grabbing; }
+
+    /* ---------- cards ---------- */
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; box-shadow: var(--shadow); }
+    section.card { background: linear-gradient(#fff, rgba(240,249,255,.6)); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+    .experience-card { position: relative; cursor: pointer; transition: box-shadow .3s ease; }
+    .experience-card:hover { box-shadow: var(--lift); }
+    .experience-card:focus { outline: 3px solid rgba(37,99,235,.12); }
+    .experience-card h4 { font-weight: 600; font-size: 1.08rem; line-height: 1.375; }
+    /* a job: title, company and dates on top, then the logo beside the points */
+    .job { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1rem; align-items: start; align-content: start; }
+    .head { grid-column: 1/-1; display: flex; flex-direction: column; gap: .25rem 1rem; }
+    @media (min-width: 640px) {
+      .head { flex-direction: row; justify-content: space-between; }
+      .head .when { flex: none; max-width: 56%; text-align: right; text-wrap: balance; }
+    }
+    @media (min-width: 768px) { .job { column-gap: 1.25rem; } }
+    .logo-square { flex: none; width: 140px; height: 140px; background: var(--card);
+      border: 1px solid rgba(14,165,233,.06); border-radius: 12px; overflow: hidden; transition: transform .7s var(--spring); }
+    .logo-square img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
     .experience-card:hover .logo-square { transform: scale(1.05) rotate(-2.2deg); }
+    .dot { position: absolute; left: 0; top: 1.5rem; width: .75rem; height: .75rem; border-radius: 9999px;
+      background: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px -1px rgba(0,0,0,.1); }
+    .dot.show::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; opacity: 0; animation: ping 3.4s 1s cubic-bezier(.1,.6,.3,1) infinite; }
+    @keyframes ping { 0% { transform: scale(1); opacity: .5; } 45%, 100% { transform: scale(3.6); opacity: 0; } }
 
-    /* pictures: a soft placeholder stands in until the real one is ready, then hands over */
+    /* ---------- pictures ---------- */
+    .img-card { position: relative; overflow: hidden; cursor: pointer; border-radius: 12px; border: 1px solid rgba(30,64,175,.04);
+      background: linear-gradient(rgba(37,99,235,.04), rgba(37,99,235,.01)); transition: transform .6s var(--spring), box-shadow .3s ease; }
+    .img-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(2,6,23,.08); }
+    .img-card:active { transform: translateY(-1px) scale(.985); transition-duration: .1s; }
+    .img-card > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .9s cubic-bezier(.2,.8,.2,1), opacity .35s ease; }
+    .img-card:hover > * { scale: 1.045; }
+    /* a soft placeholder until the picture is ready */
     .waiting { position: relative; }
-    .waiting::before, .sk { background: linear-gradient(100deg, rgba(37,99,235,.05) 32%, rgba(37,99,235,.15) 50%, rgba(37,99,235,.05) 68%) 0 0/240% 100%; animation: shimmer 1.25s linear infinite; }
+    .waiting::before, .bone { background: linear-gradient(100deg, var(--dim) 32%, rgba(37,99,235,.15) 50%, var(--dim) 68%) 0 0/240% 100%; animation: shimmer 1.25s linear infinite; }
     .waiting::before { content: ''; position: absolute; inset: 0; z-index: 1; }
     .waiting img { opacity: 0; }
     @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+    /* the goniometer's raw photo lies on top until a scan line has wiped it away */
+    .img-card .raw { object-position: 50% 82%; }
+    .scan .raw { animation: wipe 1.7s .9s cubic-bezier(.6,0,.3,1) both; }
+    .scan::after { content: ''; position: absolute; inset: 0 auto 0 -106px; width: 106px;
+      background: linear-gradient(90deg, transparent, rgba(37,99,235,.28) 80px, var(--primary) 90px 92px, transparent); animation: sweep 1.7s .9s cubic-bezier(.6,0,.3,1); }
+    @keyframes wipe { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
+    @keyframes sweep { from { left: -91px; } to { left: calc(100% - 91px); } }
+    /* the diffraction gif rests on its first frame, and plays while you point at it (on phones, while it is on screen) */
+    .img-card:is(:hover, :focus, .playing) .still { opacity: 0; }
 
-    /* the goniometer picture: raw photo first, then a scan line leaves the processed one behind */
-    .img-card .raw { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 82%; visibility: hidden; }
-    .img-card .scan { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--primary); box-shadow: 0 0 14px 1px var(--primary); visibility: hidden; }
-    .img-card .scan::before { content: ''; position: absolute; inset: 0 2px 0 auto; width: 90px; background: linear-gradient(90deg, transparent, rgba(37,99,235,.28)); }
+    /* ---------- the goniometer simulation: thin lines in the site's own colours ---------- */
+    #rig svg { width: 100%; overflow: visible; stroke-width: 1.25; --ink: color-mix(in srgb, var(--faint) 75%, var(--card)); }
+    #rig svg * { vector-effect: non-scaling-stroke; }
+    .metal { fill: color-mix(in srgb, var(--faint) 9%, var(--card)); stroke: var(--ink); }
+    .glass { fill: var(--card); stroke: var(--ink); }
+    .ticks { stroke: var(--ink); }
+    .seal { fill: var(--faint); }
+    .mount { fill: color-mix(in srgb, var(--primary) 14%, var(--card)); stroke: color-mix(in srgb, var(--primary) 45%, var(--card)); }
+    .air { fill: var(--primary); fill-opacity: .05; }
+    .table { fill: color-mix(in srgb, var(--faint) 28%, var(--card)); stroke: var(--ink); }
+    .syringe { transform: translateY(calc(var(--lift, 48) * -1px)); }
+    .plunger { transform: translateY(calc(var(--push, 0) * 42px)); }
+    #rig image { opacity: 0; transition: opacity .55s ease .08s; }
+    #rig.shot image { opacity: 1; }
+    .flash { fill: #fff; opacity: 0; }
+    .shot .flash { animation: flash .5s ease-out; }
+    @keyframes flash { from { opacity: .95; } }
+    #hold { min-width: 10rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: scale .5s var(--spring); }
+    #hold:active { scale: .95; }
 
-    /* the diffraction gif plays while you point at it, and waits on its first frame otherwise */
-    .img-card .live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s ease, scale .9s cubic-bezier(.2,.8,.2,1); }
-    .img-card .live.on { opacity: 1; }
-    .img-card:hover .live { scale: 1.045; }
+    /* ---------- the pop-up: it grows out of what you pressed (script) ---------- */
+    #overlay { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: none; color: inherit;
+      overflow: visible; }      /* Safari would scroll it to the panel in mid-flight */
+    #overlay[open] { display: grid; place-items: center; }
+    #overlay::backdrop { background: none; }
+    .shade { position: absolute; inset: 0; background: rgba(2,6,23,.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    .dark-mode .shade { background: rgba(1,2,6,.8); }
+    .zoom-panel { position: relative; width: min(94%,1000px); max-height: 94vh; max-height: 94dvh; overflow: auto; padding: 12px;
+      border-radius: 14px; background: var(--card); box-shadow: 0 20px 60px rgba(2,6,23,.28); transform-origin: 0 0; outline: none; }
+    .zoom-panel:has(.study-left) { width: min(98%,1200px); }
+    #zoomContent { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      margin-top: .5rem; padding: 12px; min-height: 48vh; border-radius: .375rem; background: #f8fafc; }
+    #zoomTitle { text-wrap: balance; }
+    #headerDownload { padding: .45rem .8rem; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 600; white-space: nowrap; transition: scale .5s var(--spring); }
+    #headerDownload:hover { scale: 1.04; }
+    #headerDownload:active { scale: .94; }
+    .arrow { padding: 0 6px; font-size: 20px; transition: translate .45s var(--spring); }
+    #prevImgBtn:hover { translate: -4px 0; }
+    #nextImgBtn:hover { translate: 4px 0; }
+    .arrow:active { scale: .8; }
 
-    /* the blue markers beside the research and education cards send out a ring now and then */
-    .dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: var(--primary); opacity: 0; }
-    .dot.on::after { animation: ping 3.4s cubic-bezier(.1,.6,.3,1) infinite; }
-    @keyframes ping { 0% { transform: scale(1); opacity: .5; } 45%, 100% { transform: scale(3.6); opacity: 0; } }
+    /* pictures always fit the window, also on phones whose address bar comes and goes */
+    .slide { width: 100%; }
+    .slide.out { position: absolute; inset: 12px; width: auto; display: grid; align-items: center; }
+    .zoom-img { width: 100%; max-height: min(78vh, 94vh - var(--room, 130px));
+      max-height: min(78dvh, 94dvh - var(--room, 130px)); object-fit: contain; border-radius: 10px; background: linear-gradient(#eef2ff, #fff); }
+    .slide:has(.cite) { --room: 195px; }
+    .cite { margin-top: 16px; font-size: 13px; font-style: italic; text-align: center; color: var(--muted); }
 
-    /* the portrait can be picked up; it swings with your speed and springs home */
-    .snapshot { overflow: visible; }
-    .photo { position: relative; z-index: 1; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; will-change: transform; }
-    .photo:active { cursor: grabbing; }
-    .photo img { scale: 1.05; -webkit-user-drag: none; }
-
-    /* text links draw their underline from the left */
-    #contact p a { background: linear-gradient(currentColor, currentColor) 0 100%/0 1.5px no-repeat; transition: background-size .35s cubic-bezier(.3,0,.2,1); padding-bottom: 1px; }
-    #contact p a:hover, #contact p a:focus-visible { background-size: 100% 1.5px; }
-
-    /* ---- pop-ups: they grow out of what you pressed and go back into it (script) ---- */
-    .zoom-panel, .zoom-panel.show { transform: none; opacity: 1; transform-origin: 0 0; transition: background .25s ease, color .25s ease; }
-    .zoom-panel:focus { outline: none; }
-    /* they always fit the window, also on phones whose address bar comes and goes */
-    .zoom-panel { max-height: 94vh; max-height: 94dvh; }
-    .zoom-img { max-height: min(78vh, 94vh - 130px); max-height: min(78dvh, 94dvh - 130px); }
-    .captioned .zoom-img { max-height: min(78vh, 94vh - 195px); max-height: min(78dvh, 94dvh - 195px); }
-    #zoomContent { position: relative; overflow: hidden; }
-    #prevImgBtn, #nextImgBtn { padding: 0 6px; transition: translate .45s var(--spring); }
-    #prevImgBtn:hover { translate: -4px 0; } #nextImgBtn:hover { translate: 4px 0; }
-    #prevImgBtn:active, #nextImgBtn:active { scale: .8; }
-    #headerDownload { transition: scale .5s var(--spring); }
-    #headerDownload:hover { scale: 1.04; } #headerDownload:active { scale: .94; }
-    .slide { width: 100%; display: flex; justify-content: center; }
-    .slide.out { position: absolute; inset: 12px; align-items: center; width: auto; }
-    .slide .zoom-img, .grab { cursor: grab; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; will-change: transform; }
-    .slide .zoom-img:active, .grab:active { cursor: grabbing; }
+    /* the full descriptions */
+    .detail { width: 100%; display: flex; align-items: flex-start; gap: 36px; padding: 6px 0; }
+    .detail ul { flex: 1; max-width: 720px; max-height: 74vh; overflow: auto; padding: 0 6px 12px 18px; margin-bottom: -12px; }      /* the 12px: room for the last line to rise from, so no scrollbar flashes */
+    .detail li { margin-bottom: 10px; font-size: 17px; line-height: 1.5; }
+    .detail .logo-square + ul li { font-size: 20px; line-height: 1.55; }
+    .study-left { flex: 0 0 44%; }
+    .study-left > * { width: 100%; border-radius: 10px; }
+    .study-left video { max-height: 44vh; margin-top: 12px; }
+    .study-left .cite { margin-top: 18px; font-size: 12px; text-align: left; }
+    .study-right { flex: 1; max-width: 720px; margin-block: auto; padding-right: 6px; font-size: 15.5px; line-height: 1.6; }      /* auto margins: level with the middle of the picture and video */
+    .study-right p + p { margin-top: 12px; }
+    .study-right p:first-child { font-size: 16px; margin-bottom: 14px; }
 
     /* the pages of a PDF: grey lines first, print after */
     .pages { width: 100%; height: min(76vh, 94vh - 130px); height: min(76dvh, 94dvh - 130px); overflow: auto; overscroll-behavior: contain; }
-    @media (max-width:640px){ .pages { height: calc(94vh - 185px); height: calc(94dvh - 185px); } }
     .page { position: relative; width: min(100%,900px); margin: 0 auto 16px; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(2,6,23,.12); }
-    .page canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .45s ease; }
-    .page.ready canvas { opacity: 1; }
-    .page .bones { position: absolute; inset: 0; padding: 7% 9%; display: flex; flex-direction: column; gap: 1.5%; transition: opacity .45s ease; }
+    .page canvas { width: 100%; height: 100%; }
+    .bones { transition: opacity .45s ease; position: absolute; inset: 0; padding: 7% 9%; display: flex; flex-direction: column; gap: 1.5%; }
     .page.ready .bones { opacity: 0; }
-    .page.ready .sk { animation: none; }
-    .sk { border-radius: 5px; }
+    .page.ready .bone { animation: none; }
+    .bone { border-radius: 5px; }
     .page a { position: absolute; border-radius: 3px; }
     .page a:hover { background: rgba(37,99,235,.14); }
 
-    /* the research pop-up stacks on small screens */
-    .study-left { flex: 0 0 44%; max-width: 44%; }
-    .detail-scroll.study-right { max-height: none; overflow: visible; }      /* one scrollbar, on the pop-up itself */
-    @media (min-width:901px){ .study-right { align-self: center; } }
-    @media (max-width:900px){
-      .study-left { flex: none; max-width: 100%; width: 100%; }
-      .detail-scroll { max-height: none; overflow: visible; }
-      .study-right { padding-left: 0 !important; }
+    /* ---------- smaller screens ---------- */
+    @media (min-width: 641px) and (max-width: 1249px) { header { padding-right: 80px !important; } }      /* the round button must not cover "Contact" */
+    @media (min-width: 768px) and (max-width: 1023px) { .pill-nav { gap: 7px !important; } .pill-nav a { padding: .45rem .6rem; } }
+    @media (max-width: 900px) {
+      .detail { flex-direction: column; gap: 20px; }
+      .detail ul { max-height: none; }
+      .study-left { flex: none; width: 100%; }
     }
+    @media (max-width: 640px) {
+      header > div { padding-right: 56px; }
+      .pill-nav a { padding: .45rem clamp(.4rem,calc(9.5vw - 28px),.75rem); }
+      .logo-square { width: 92px; height: 92px; }
+      .logo-square img { padding: 7px; }
+      .zoom-head { flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+      .zoom-head > div { display: contents; }                       /* title beside Close, the rest below at full width */
+      #zoomTitle { flex: 1 1 0; min-width: 55%; font-size: 1.35rem; }
+      #zoomSub { order: 2; flex: 0 0 100%; font-size: 1rem; line-height: 1.4; }
+      #headerDownload { order: 3; margin-top: 6px; }
+      #zoomContent { min-height: 30vh; }
+      .pages { height: calc(94vh - 185px); height: calc(94dvh - 185px); }
+    }
+    @media (max-width: 420px) { .zoom-panel.zoom-panel { width: 96%; } .detail .logo-square + ul li { font-size: 18px; } }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { animation: none !important; transition: none !important; }
-      .reveal { opacity: 1; }
+      .img-card .still { opacity: 1 !important; }
     }
   </style>
-  <noscript><style>.reveal { opacity:1; transform:none; }</style></noscript>
 </head>
 <body>
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
+  <div class="blobs" aria-hidden="true">
+    <div class="blob" style="left:-6%; top:-8%; width:680px; height:420px; background:linear-gradient(135deg,rgba(37,99,235,.18),rgba(99,102,241,.08)); --to:8px,-36px; --time:9s"></div>
+    <div class="blob" style="right:3%; top:8%; width:520px; height:360px; background:linear-gradient(135deg,rgba(96,165,250,.14),rgba(99,102,241,.04)); --to:-12px,48px; --time:11s"></div>
+  </div>
 
-  <button id="darkToggle" aria-pressed="false" title="Toggle dark mode" aria-label="Toggle dark mode">
-    <svg id="darkIcon" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary)">
-      <!-- one drawing for both icons: the disc grows and is bitten into a moon, the rays fold away -->
-      <mask id="moonCut"><rect width="24" height="24" fill="#fff"/><circle class="cut" cx="16.84" cy="7.16" r="6.2" fill="#000"/></mask>
-      <g mask="url(#moonCut)"><circle class="disc" cx="12" cy="12" r="9.8" fill="currentColor"/></g>
-      <path class="rays" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.2"/>
+  <button id="darkToggle" class="magnet" aria-pressed="false" title="Toggle dark mode" aria-label="Toggle dark mode">
+    <svg viewBox="0 0 24 24" stroke-width="1.2" stroke-linecap="round">
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
     </svg>
   </button>
   <div id="darkToggleLabel">Dark mode</div>
 
-  <div aria-hidden="true" class="blobs">
-    <div class="blob a" style="left:-6%; top:-8%; width:680px; height:420px; background: linear-gradient(135deg, rgba(37,99,235,0.18), rgba(99,102,241,0.08));"></div>
-    <div class="blob b" style="right:3%; top:8%; width:520px; height:360px; background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(99,102,241,0.04));"></div>
-  </div>
-
-  <header class="relative overflow-hidden">
-    <div class="content max-w-6xl mx-auto px-6 pt-8 flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-bold">Edward Hong</h1>
-        <p class="text-sm text-slate-600">Nanotechnology Engineering student, prototyping and materials R&amp;D</p>
-      </div>
-      <nav id="topnav" class="hidden md:flex gap-6 text-sm items-center">
-        <a href="#prototypes" class="hover:underline">Project</a>
-        <a href="#research" class="hover:underline">Research</a>
-        <a href="#experience" class="hover:underline">Work</a>
-        <a href="#education" class="hover:underline">Education</a>
-        <a href="#contact" class="px-3 py-1 rounded-md bg-[color:var(--primary)] text-white">Contact</a>
-      </nav>
+  <header class="relative z-10 max-w-6xl mx-auto px-6 pt-8 flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold">Edward Hong</h1>
+      <p class="sub">Nanotechnology Engineering student, prototyping and materials R&amp;D</p>
     </div>
+    <nav id="topnav" class="hidden md:flex relative -ml-3 text-[15px] leading-5">
+      <a href="#prototypes">Project</a>
+      <a href="#research">Research</a>
+      <a href="#experience">Work</a>
+      <a href="#education">Education</a>
+      <a href="#contact" class="bg-[color:var(--primary)] text-white">Contact</a>
+    </nav>
   </header>
 
-  <main class="content max-w-6xl mx-auto px-6 pb-20">
+  <main class="relative z-10 max-w-6xl mx-auto px-6 pb-20">
     <section class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-10 items-center py-10 md:py-12">
-      <div class="reveal" id="hero-left">
+      <div id="hero-left">
         <h2 id="hello" class="text-[2.6rem] md:text-5xl xl:text-[3.45rem] font-extrabold leading-tight">Hello, <span class="text-[color:var(--primary)] whitespace-nowrap">I’m Edward.</span></h2>
-        <p class="mt-4 text-slate-600 max-w-xl md:text-[1.08rem] md:leading-relaxed">Hands-on materials R&amp;D, CAD prototyping, COMSOL and Python data pipelines. Comfortable across bench work (SEM, AFM, DSC), CAD, simulation, and Python automation.</p>
-
-        <div class="mt-6 flex gap-3 items-center">
-          <a href="#prototypes" class="inline-flex items-center px-4 py-2 bg-[color:var(--primary)] text-white rounded-md">See project</a>
-          <a href="mailto:e4hong@uwaterloo.ca" class="inline-flex items-center px-4 py-2 border border-slate-200 rounded-md">Email</a>
+        <p class="mt-4 max-w-xl text-[color:var(--soft)] md:text-[1.08rem] md:leading-relaxed">Hands-on materials R&amp;D, CAD prototyping, COMSOL and Python data pipelines. Comfortable across bench work (SEM, AFM, DSC), CAD, simulation, and Python automation.</p>
+        <div class="buttons mt-6 flex items-center gap-3">
+          <a href="#prototypes" class="magnet px-4 py-2 bg-[color:var(--primary)] text-white rounded-md"><span>See project</span></a>
+          <a href="mailto:e4hong@uwaterloo.ca" class="magnet px-4 py-2 border border-slate-200 rounded-md"><span>Email</span></a>
         </div>
-
-        <div class="mt-4">
-          <div class="pill-nav flex flex-wrap gap-1.5 sm:gap-3 items-center">
-            <a href="#prototypes">Project</a>
-            <a href="#research">Research</a>
-            <a href="#experience">Work</a>
-            <a href="#education">Education</a>
-          </div>
+        <div class="pill-nav relative mt-4 flex flex-wrap gap-1.5 sm:gap-3">
+          <a href="#prototypes">Project</a>
+          <a href="#research">Research</a>
+          <a href="#experience">Work</a>
+          <a href="#education">Education</a>
         </div>
       </div>
 
-      <div class="reveal" id="hero-right">
-        <div class="snapshot flex-col p-0 items-center">
-          <div class="photo"><img alt="Portrait" src="./sunset%20pic.jpg" width="1875" height="1832" draggable="false"/></div>
-        </div>
-
-        <div class="mt-4 flex gap-3 justify-start">
-          <a id="resumeLink" class="px-3 py-2 border rounded-md text-sm bg-white" href="./Edward%20Hong%20Resume%20-%202026.pdf">Resume (PDF)</a>
-          <a id="portfolioLink" class="px-3 py-2 border rounded-md text-sm bg-white" href="./Edward%20Hong%20Portfolio%20-%202026.pdf">Portfolio (PDF)</a>
+      <div id="hero-right">
+        <div class="snapshot"><div class="photo"><img alt="Portrait" src="./sunset%20pic.jpg" width="1875" height="1832" draggable="false"/></div></div>
+        <div class="buttons mt-4 flex gap-3">
+          <a class="fills magnet" href="./Edward%20Hong%20Resume%20-%202026.pdf" data-title="Resume — Preview"><span>Resume (PDF)</span></a>
+          <a class="fills magnet" href="./Edward%20Hong%20Portfolio%20-%202026.pdf" data-title="Portfolio — Preview"><span>Portfolio (PDF)</span></a>
         </div>
       </div>
     </section>
 
     <section id="prototypes" class="mt-12">
-      <div class="mb-6 reveal">
-        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Prototype: Optical Contact Angle Goniometer</h3>
-        <p class="text-sm text-slate-600 mt-1">Hardware + automatic image processing</p>
-      </div>
+      <h3>Prototype: Optical Contact Angle Goniometer</h3>
+      <p class="sub mt-1 mb-6">Hardware + automatic image processing</p>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-        <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
+        <div class="card p-6">
           <div class="text-xl font-semibold">Contact Angle Goniometer</div>
-          <p class="text-sm text-slate-600 mt-2">3D-printed mounts, low-cost imaging rig, and Python automation for sessile-drop contact angle measurement.</p>
-
-          <ul class="mt-3 text-sm text-slate-600 list-disc list-inside">
+          <p class="sub mt-2">3D-printed mounts, low-cost imaging rig, and Python automation for sessile-drop contact angle measurement.</p>
+          <ul class="sub mt-3 list-disc list-inside">
             <li>Design: 3D-printed mounts and fixtures</li>
             <li>Method: Sessile drop imaging + Python processing</li>
             <li>Constraint: Reproducible and low-cost</li>
           </ul>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm flex flex-col items-center reveal">
-          <div class="img-card h-56 w-full img-placeholder img-gallery" data-title="Contact Angle — gallery" data-images='[{"src":"./ca.png","title":"Post-automated processing"},{"src":"./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg","title":"Raw image from goniometer"}]' role="button" tabindex="0" aria-label="Open prototype gallery">
-            <img class="thumb" alt="Contact angle thumbnail" src="./ca.png" loading="lazy">
-            <!-- the raw photo it was measured from; the scan wipes it away -->
-            <img class="raw" alt="" aria-hidden="true" src="./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg">
+        <div class="card p-6">
+          <div class="img-card aspect-[712/310] sm:aspect-auto sm:h-56" role="button" tabindex="0" aria-label="Open prototype gallery"
+            data-images='[{"src":"./ca.png","title":"Post-automated processing"},{"src":"./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg","title":"Raw image from goniometer"}]'>
+            <img alt="Contact angle thumbnail" src="./ca.png" loading="lazy">
           </div>
+          <p class="sub mt-4 text-center">Click the image to zoom in for a closer look.</p>
+        </div>
 
-          <div class="mt-4 text-sm text-slate-600 text-center">
-            Click the image to zoom in for a closer look.
+        <!-- the drawing uses the pixels of the 613 x 385 photo, so the drawn drop lands where the real one sits -->
+        <div id="rig" class="card p-6 md:col-start-2 md:row-start-1 md:row-span-2">
+          <div class="relative">
+            <svg viewBox="0 -152 613 537" role="img" aria-label="A drop of water on virgin HDPE, under a syringe">
+              <defs>
+                <clipPath id="frame"><rect width="613" height="385" rx="15"/></clipPath>
+                <clipPath id="tube"><path d="M0-300H613V-20H0Z"/></clipPath>
+                <radialGradient id="water" cx=".34" cy=".24" r=".95"><stop stop-color="#93c5fd"/><stop offset=".45" stop-color="#2563eb"/><stop offset="1" stop-color="#1e40af"/></radialGradient>
+              </defs>
+              <path class="metal" d="M508 0V-152H528V0"/>
+              <g clip-path="url(#frame)">
+                <rect class="air" width="613" height="385"/>
+                <path class="table" d="M-5 310 306 311 618 314V390H-5Z"/>
+                <path class="drop" transform="translate(303)" fill="url(#water)"/>
+                <image href="./Virgin%20HDPE%2C%201%20uL%20-%20Show%20off.jpg" width="613" height="385"/>
+                <rect class="flash" width="613" height="385"/>
+              </g>
+              <g class="syringe">
+                <path class="mount" d="M303-101H497V-108a6 6 0 0 1 6-6H533a6 6 0 0 1 6 6V-66a6 6 0 0 1-6 6H503a6 6 0 0 1-6-6V-77H303Z"/>
+                <path class="glass" d="M285-112H321V-20H285Z"/>
+                <g clip-path="url(#tube)"><g class="plunger">
+                  <path fill="url(#water)" d="M288-76H318V-8H288Z"/>
+                  <path class="metal" d="M299-147H307V-84H299ZM285-153H321V-146H285Z"/>
+                  <path class="seal" d="M288-85H318V-75H288Z"/>
+                </g></g>
+                <path class="ticks" d="M321-66H311M321-56H315M321-46H311M321-36H315M321-26H311"/>
+                <path class="mount" d="M279-104H327a5 5 0 0 1 5 5V-79a5 5 0 0 1-5 5H279a5 5 0 0 1-5-5V-99a5 5 0 0 1 5-5Z"/>
+                <path class="metal" d="M273-117H333V-111H273ZM289-20H317L312-5H294ZM295-5H311V40H295ZM511-87a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/>
+              </g>
+            </svg>
+            <p id="caption" class="absolute left-4 bottom-1.5 sm:bottom-4 text-[13px] text-white" role="status"></p>
           </div>
+          <button id="hold" class="fills mx-auto mt-4" type="button"><span>Hold to drop 1 µL</span></button>
         </div>
       </div>
     </section>
 
-    <section id="research" class="mt-14 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
-      <div class="mb-4">
-        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Research Paper</h3>
-        <p class="text-sm text-slate-600 mt-1">Publications and experiments</p>
-      </div>
+    <section id="research" class="card mt-14 p-6">
+      <h3>Research Paper</h3>
+      <p class="sub mt-1 mb-4">Publications and experiments</p>
 
-      <div class="space-y-4">
-        <article class="relative pl-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-100 experience-card" data-full-id="research" tabindex="0" role="button" aria-label="Open research details">
-          <div class="dot absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
-
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
-            <div>
-              <div class="font-semibold" style="line-height:1.1;">
-                <a href="https://doi.org/10.1039/D5TA08956E" target="_blank" rel="noreferrer" style="font-weight:700; text-decoration:underline; color:var(--text);">
-                  Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy
-                </a>
-                <div style="font-size:12px; font-weight:700; color:var(--primary); margin-top:6px;">Co-authored</div>
-              </div>
-              <div class="text-sm text-slate-600">Surface-energy directed chemical gradients — DMAPS / MAA</div>
-            </div>
-            <div class="text-sm text-slate-500 md:whitespace-nowrap">2024 • Waterloo, ON</div>
+      <article class="card experience-card p-5 pl-6" tabindex="0" role="button" aria-label="Open research details"
+        data-title="Shape-change programming of zwitterionic hydrogels (Co-authored)" data-sub="Surface-energy directed chemical gradients — DMAPS / MAA • Published 2026">
+        <div class="dot"></div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
+          <div>
+            <a class="block font-bold underline leading-[1.1]" href="https://doi.org/10.1039/D5TA08956E" target="_blank" rel="noreferrer">Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy</a>
+            <div class="mt-1.5 text-xs leading-[1.1] font-bold text-[color:var(--primary)]">Co-authored</div>
+            <div class="sub">Surface-energy directed chemical gradients — DMAPS / MAA</div>
           </div>
-
-          <div class="mt-3">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              <div class="img-card education-thumb img-placeholder" data-title="Hydrogel demo" role="button" tabindex="0" aria-label="Open Hydrogel preview">
-                <img class="thumb w-full h-auto" alt="Hydrogel Demo Pic" src="./Hydrogel%20Demo%20Pic.jpg" loading="lazy">
-              </div>
-
-              <div class="text-sm text-slate-600 flex flex-col justify-center">
-                <div class="mb-2">• Characterized with SEM, fluorescence imaging; combined with COMSOL to validate mechanisms.</div>
-                <div class="mb-2">• Programmed bending and complex shape morphing via surface-energy directed monomer migration.</div>
-                <div class="mb-2">• Video demonstration included (Hydrogel Demo Vid)</div>
-                <div class="text-xs text-slate-400 mt-2">Click to expand for full description and video.</div>
-              </div>
-            </div>
+          <div class="when md:whitespace-nowrap">2024 • Waterloo, ON</div>
+        </div>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <div class="img-card h-48 sm:h-[15.5rem]" data-title="Hydrogel — image" data-sub="N. Bouzari et al. — 2026" role="button" tabindex="0" aria-label="Open Hydrogel preview">
+            <img alt="Hydrogel Demo Pic" src="./Hydrogel%20Demo%20Pic.jpg" loading="lazy">
           </div>
-        </article>
-      </div>
+          <div>
+            <ul class="sub points">
+              <li>Characterized with SEM, fluorescence imaging; combined with COMSOL to validate mechanisms.</li>
+              <li>Programmed bending and complex shape morphing via surface-energy directed monomer migration.</li>
+              <li>Video demonstration included (Hydrogel Demo Vid)</li>
+            </ul>
+            <p class="mt-4 text-xs text-slate-400">Click to expand for full description and video.</p>
+          </div>
+        </div>
+        <template>
+          <div class="study-left">
+            <img src="./Hydrogel%20Demo%20Pic.jpg" alt="Hydrogel Demo Pic">
+            <p class="cite">N. Bouzari et al., "Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy", 2026. DOI:10.1039/D5TA08956E</p>
+            <video src="./Hydrogel%20Demo%20Vid.mp4" controls playsinline></video>
+          </div>
+          <div class="study-right">
+            <p>This project developed a method to program shape-change in zwitterionic hydrogels by directing monomer migration using surface energy contrasts (DMAPS/MAA). The technique yields reproducible, pH-responsive gradients that produce rapid and programmable bending and 2D→3D transformations. The approach includes imaging, compositional analysis, and COMSOL modeling to support the mechanism and potential soft-robotics applications.</p>
+            <p>Characterization combined SEM and fluorescence imaging with COMSOL simulations to validate the proposed mechanisms that drive monomer migration and shape transformation.</p>
+            <p>The experimental protocol programs bending and complex shape morphing by establishing surface-energy directed monomer gradients (DMAPS/MAA), enabling reliable 2D→3D transformations useful for soft-robotics and responsive devices.</p>
+            <p>A short video demonstration illustrates the imaging rig, the staged experiments, and representative results (Hydrogel Demo Vid).</p>
+          </div>
+        </template>
+      </article>
     </section>
 
     <section id="experience" class="mt-16">
-      <div class="mb-6 reveal">
-        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Work Experience</h3>
-        <p class="text-sm text-slate-600 mt-1">Roles and impacts</p>
-      </div>
+      <h3>Work Experience</h3>
+      <p class="sub mt-1 mb-6">Roles and impacts</p>
 
+      <!-- each job: what the card shows, then inside <template> what its pop-up lists -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="irradiant" tabindex="0" role="button" aria-label="Open Irradiant details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Research Assistant</div>
-              <div class="text-sm text-slate-600">Irradiant Technologies Inc.</div>
-            </div>
-            <div class="when text-sm text-slate-500">05/2026 – 09/2026 • Waltham, MA</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open Irradiant details">
+          <div class="head">
+            <div><h4>Research Assistant</h4><p class="sub">Irradiant Technologies Inc.</p></div>
+            <p class="when">05/2026 – 09/2026 • Waltham, MA</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="Irradiant Technologies Inc." src="./Irradiant%20Logo.jpg" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Assisted in synthesis and characterization of samples at Harvard and MIT.</div>
-              <div>• Took lead and implemented automation robot for overnight lab operations to reduce turn around time of contract deliverables.</div>
-              <div>• Researched varying novel methods of 3D printing structures using Two Photon Lithography (TPL).</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="Irradiant Technologies Inc." src="./Irradiant%20Logo.jpg" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Assisted in synthesis and characterization of samples at Harvard and MIT.</li>
+            <li>Took lead and implemented automation robot for overnight lab operations to reduce turn around time of contract deliverables.</li>
+            <li>Researched varying novel methods of 3D printing structures using Two Photon Lithography (TPL).</li>
+          </ul>
+          <template>
+            <li>Took lead and implemented automation robot for overnight lab operations to reduce turn around time of contract deliverables.</li>
+            <li>Assisted in synthesis and characterization of samples at Harvard and MIT.</li>
+            <li>Researched varying novel methods of 3D printing structures using Two Photon Lithography (TPL).</li>
+            <li>Utilized the X-Tool for creating patterns and samples with laser ablation.</li>
+            <li>Modified and printed CAD models to be used for automated pipetting.</li>
+          </template>
         </article>
 
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="york" tabindex="0" role="button" aria-label="Open York details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Research Assistant</div>
-              <div class="text-sm text-slate-600">York University</div>
-            </div>
-            <div class="when text-sm text-slate-500">01/2026 – 04/2026 • Toronto, ON</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open York details">
+          <div class="head">
+            <div><h4>Research Assistant</h4><p class="sub">York University</p></div>
+            <p class="when">01/2026 – 04/2026 • Toronto, ON</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="York University" src="./yorku%20logo.jpg" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Assisted in conducting Carbon Capture Utilization Storage (CCUS) experiments using customized Electrochemically Mediated Amine Regeneration (EMAR) system.</div>
-              <div>• Assembled the apparatus and tested Nanoparticle Tracking Analysis (NTA) using Dynamic Light Scattering (DLS).</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="York University" src="./yorku%20logo.jpg" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Assisted in conducting Carbon Capture Utilization Storage (CCUS) experiments using customized Electrochemically Mediated Amine Regeneration (EMAR) system.</li>
+            <li>Assembled the apparatus and tested Nanoparticle Tracking Analysis (NTA) using Dynamic Light Scattering (DLS).</li>
+          </ul>
+          <template>
+            <li>Assisted in conducting Carbon Capture Utilization Storage (CCUS) experiments using customized Electrochemically Mediated Amine Regeneration (EMAR) system.</li>
+            <li>Assembled the apparatus and tested Nanoparticle Tracking Analysis (NTA) using Dynamic Light Scattering (DLS).</li>
+            <li>Conducted literature research for EMAR and NTA.</li>
+            <li>Supported keeping stock of lab supplies for daily operation.</li>
+          </template>
         </article>
 
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="h2nano" tabindex="0" role="button" aria-label="Open H2nano details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Material Science Specialist</div>
-              <div class="text-sm text-slate-600">H2nano</div>
-            </div>
-            <div class="when text-sm text-slate-500">09/2024 – 04/2025 • Kitchener, ON</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open H2nano details">
+          <div class="head">
+            <div><h4>Material Science Specialist</h4><p class="sub">H2nano</p></div>
+            <p class="when">09/2024 – 04/2025 • Kitchener, ON</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="H2nano" src="./h2nano%20logo.png" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Led synthesis of hydrophilic coatings for photocatalysts</div>
-              <div>• Designed and 3D-printed CAD fixtures (goniometer)</div>
-              <div>• Characterized materials (UV-Vis, SEM, FTIR)</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="H2nano" src="./h2nano%20logo.png" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Led synthesis of hydrophilic coatings for photocatalysts</li>
+            <li>Designed and 3D-printed CAD fixtures (goniometer)</li>
+            <li>Characterized materials (UV-Vis, SEM, FTIR)</li>
+          </ul>
+          <template>
+            <li>Lead a project on synthesizing hydrophilic coatings on photocatalysts</li>
+            <li>Compiled and analyzed data, reviews and project plans for weekly meetings</li>
+            <li>Designed and printed 3D CAD models for instrumentation (contact angle goniometer)</li>
+            <li>Conducted multiple material characterizations through numerous methods (UV-Vis, SEM, FTIR, COD) for semiconductors and nanoparticles</li>
+            <li>Processed weather data through collaborative Python projects</li>
+          </template>
         </article>
 
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="smartlab" tabindex="0" role="button" aria-label="Open SMART Lab details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Lab Assistant</div>
-              <div class="text-sm text-slate-600">SMART - Lab, University of Waterloo</div>
-            </div>
-            <div class="when text-sm text-slate-500">01/2024 – 04/2024 • Waterloo, ON</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open SMART Lab details">
+          <div class="head">
+            <div><h4>Lab Assistant</h4><p class="sub">SMART - Lab, University of Waterloo</p></div>
+            <p class="when">01/2024 – 04/2024 • Waterloo, ON</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="UW logo" src="./UW%20logo.png" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Co-authored published research</div>
-              <div>• Synthesized and characterized hydrogels and nanocomposites</div>
-              <div>• Designed 3D-printed fixtures for experiments</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="UW logo" src="./UW%20logo.png" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Co-authored published research</li>
+            <li>Synthesized and characterized hydrogels and nanocomposites</li>
+            <li>Designed 3D-printed fixtures for experiments</li>
+          </ul>
+          <template>
+            <li>Co-authored published research papers</li>
+            <li>Participated in projects creating hydrogels for soft body robotics</li>
+            <li>Synthesized and characterized hydrogels with nanocomposites (Crystal Nanocellulose, Iron Oxide nanoparticles)</li>
+            <li>Designed and printed 3D CAD models for extrusion &amp; DLP 3D printing</li>
+            <li>Shape-change programming of hydrogels via chemistry gradients</li>
+            <li>Debriefed projects in conference meetings to ensure intercommunication</li>
+            <li>Took stock of chemicals and created product comparison charts</li>
+          </template>
         </article>
 
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="avanade" tabindex="0" role="button" aria-label="Open Avanade details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Concept Designer (Azure Engineering)</div>
-              <div class="text-sm text-slate-600">Avanade</div>
-            </div>
-            <div class="when text-sm text-slate-500">06/2023 – 08/2023 • Hamilton, ON (Remote)</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open Avanade details">
+          <div class="head">
+            <div><h4>Concept Designer (Azure Engineering)</h4><p class="sub">Avanade</p></div>
+            <p class="when">06/2023 – 08/2023 • Hamilton, ON (Remote)</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="Avanade" src="./avanade%20logo.png" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Built prototype AI/ML solutions on Azure</div>
-              <div>• Implemented data pipelines and earned Azure certifications</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="Avanade" src="./avanade%20logo.png" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Built prototype AI/ML solutions on Azure</li>
+            <li>Implemented data pipelines and earned Azure certifications</li>
+          </ul>
+          <template>
+            <li>Created prototype AI solutions using Azure services to help prevent financial frauds against older adults</li>
+            <li>Learned and assessed AZ-900 and AI-900 through exams</li>
+            <li>Gained deep understanding of Azure Cloud Services, Machine Learning, and AI</li>
+          </template>
         </article>
 
-        <article class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm reveal experience-card" data-full-id="amazon" tabindex="0" role="button" aria-label="Open Amazon details">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-x-4 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Warehouse Associate</div>
-              <div class="text-sm text-slate-600">Amazon</div>
-            </div>
-            <div class="when text-sm text-slate-500">06/2022 – 09/2022 • Hamilton, ON</div>
+        <article class="card experience-card job p-5" tabindex="0" role="button" aria-label="Open Amazon details">
+          <div class="head">
+            <div><h4>Warehouse Associate</h4><p class="sub">Amazon</p></div>
+            <p class="when">06/2022 – 09/2022 • Hamilton, ON</p>
           </div>
-
-          <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-4 md:gap-5 items-start">
-            <div class="logo-square">
-              <img alt="Amazon" src="./amazon%20logo.png" loading="lazy">
-            </div>
-
-            <div class="text-sm text-slate-600 space-y-2">
-              <div>• Processed and organized inventory at scale</div>
-              <div>• Maintained throughput of 150+ items/hour</div>
-            </div>
-          </div>
+          <div class="logo-square"><img alt="Amazon" src="./amazon%20logo.png" loading="lazy"></div>
+          <ul class="sub points">
+            <li>Processed and organized inventory at scale</li>
+            <li>Maintained throughput of 150+ items/hour</li>
+          </ul>
+          <template>
+            <li>Collaborated to store, organize and deliver items to residents and other warehouses</li>
+            <li>Practiced time management and spatial cognition to stock 150+ items/hour</li>
+          </template>
         </article>
       </div>
     </section>
 
-    <section id="education" class="mt-16 bg-[linear-gradient(180deg,#ffffff,rgba(240,249,255,0.6))] rounded-2xl p-6 border border-slate-100 shadow-sm reveal">
-      <div class="mb-4">
-        <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Education</h3>
-        <p class="text-sm text-slate-600 mt-1">Academic highlights</p>
-      </div>
+    <section id="education" class="card mt-16 p-6">
+      <h3>Education</h3>
+      <p class="sub mt-1 mb-4">Academic highlights</p>
 
-      <div class="space-y-4">
-        <article class="relative pl-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-100 experience-card" data-full-id="education-full" tabindex="0" role="button" aria-label="Open education details">
-          <div class="dot absolute left-0 top-6 w-3 h-3 rounded-full bg-[color:var(--primary)] shadow"></div>
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
-            <div>
-              <div class="font-semibold text-[1.08rem] leading-snug">Honours Nanotechnology Engineering</div>
-              <div class="text-sm text-slate-600">University of Waterloo</div>
-            </div>
-            <div class="text-sm text-slate-500 md:whitespace-nowrap">09/2022 — Present • Waterloo, ON</div>
-          </div>
-
-          <div class="mt-3 text-sm text-slate-600 space-y-2">
-            <div>• Lab work: AFM, DSC, Raman, TGA, SEM</div>
-            <div>• COMSOL simulations, circuits and characterization</div>
-          </div>
-
-          <div class="mt-4 grid grid-cols-2 gap-3">
-            <div class="img-card education-thumb img-placeholder" data-title="SEM — topography" role="button" tabindex="0" data-full-src="./SEM.jpg" aria-label="Open SEM preview">
-              <img class="thumb w-full h-auto" alt="SEM" src="./SEM.jpg" loading="lazy">
-            </div>
-
-            <div class="img-card education-thumb img-placeholder img-gif-poster" data-title="SAED (real-time)" data-gif="./SAED%20gif.gif" role="button" tabindex="0" aria-label="Open SAED gif preview">
-              <img class="thumb w-full h-auto" alt="SAED" src="./SAED%20gif.gif" loading="lazy">
-            </div>
-          </div>
-        </article>
-      </div>
+      <article class="card experience-card p-5 pl-6" tabindex="0" role="button" aria-label="Open education details" data-sub="University of Waterloo • 09/2022 – Present • Waterloo, ON">
+        <div class="dot"></div>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-x-8 gap-y-1">
+          <div><h4>Honours Nanotechnology Engineering</h4><p class="sub">University of Waterloo</p></div>
+          <p class="when md:whitespace-nowrap">09/2022 — Present • Waterloo, ON</p>
+        </div>
+        <ul class="sub points mt-3">
+          <li>Lab work: AFM, DSC, Raman, TGA, SEM</li>
+          <li>COMSOL simulations, circuits and characterization</li>
+        </ul>
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="img-card h-48 sm:h-[15.5rem]" data-title="SEM — topography" role="button" tabindex="0" aria-label="Open SEM preview"><img alt="SEM" src="./SEM.jpg" loading="lazy"></div>
+          <div id="saed" class="img-card h-48 sm:h-[15.5rem]" data-title="SAED (real-time)" role="button" tabindex="0" aria-label="Open SAED gif preview"><img alt="SAED" src="./SAED%20gif.gif" loading="lazy"></div>
+        </div>
+        <template>
+          <li>Wrote technical lab reports on effects of nanofillers on nanocomposites' mechanical and thermal properties</li>
+          <li>Conducted impact and tensile tests, Differential Scanning Calorimetry (DSC), Thermogravimetric Analysis (TGA), and Atomic Force Microscopy (AFM); isolated target products from solutions</li>
+          <li>Synthesized nano silver particles to determine effectiveness against elimination of micro-organisms</li>
+          <li>Knowledge of circuits and electromagnetism concepts; COMSOL simulation; oscilloscope, soldering, circuit building</li>
+          <li>Characterized materials through variety of instrumental methods including SEM</li>
+          <li>Synthesized silicon wafers through PVD and Lithography to perform Ellipsometry; acquainted with MOSFETs and fundamentals of nanoelectronics; hands-on photonics labs</li>
+        </template>
+      </article>
     </section>
   </main>
 
-  <div id="overlay" class="overlay" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="overlay-backdrop" id="overlayBackdrop"></div>
-
-    <div class="zoom-panel" id="zoomPanel" role="document" aria-labelledby="zoomTitle">
-      <div class="p-4 md:p-6">
-        <div class="zoom-head flex items-start justify-between gap-3">
-          <div>
-            <h4 id="zoomTitle" class="font-bold text-2xl md:text-3xl leading-tight mb-1">Preview</h4>
-            <p id="zoomSub" class="text-lg text-slate-600">Click outside or press Esc to close</p>
-          </div>
-
-          <div class="ml-auto flex items-center gap-3">
-            <button id="prevImgBtn" class="text-slate-600" aria-label="Previous" style="font-size:20px;display:inline-block">&lt;</button>
-            <button id="nextImgBtn" class="text-slate-600" aria-label="Next" style="font-size:20px;display:inline-block">&gt;</button>
-            <a id="headerDownload" href="#" class="" target="_blank" rel="noreferrer">Download</a>
-            <button id="zoomClose" class="ml-2 text-slate-600" aria-label="Close preview">Close</button>
-          </div>
-        </div>
-
-        <div class="mt-2">
-          <div id="zoomContent" class="rounded-md bg-slate-50 flex items-center justify-center p-4" style="min-height:60vh;">
-            <!-- dynamic content -->
-          </div>
-        </div>
-      </div>
+  <footer id="contact" class="relative z-10 max-w-6xl mx-auto px-6 mt-10 pb-10">
+    <h3>Contact</h3>
+    <p class="sub mt-1 mb-6">Open to collaboration, conversation, and new ideas.</p>
+    <div class="card shadow-none p-6 max-w-2xl">
+      <p>Email: <a href="mailto:e4hong@uwaterloo.ca">e4hong@uwaterloo.ca</a></p>
+      <p class="mt-2">LinkedIn: <a href="https://www.linkedin.com/in/edward-hong-1062a4250/" target="_blank" rel="noreferrer">Profile</a></p>
     </div>
-  </div>
-
-  <footer id="contact" class="content max-w-6xl mx-auto px-6 mt-6 pb-10">
-    <div class="mb-6 reveal">
-      <h3 class="text-[1.65rem] leading-tight md:text-[2.1rem] font-semibold">Contact</h3>
-      <p class="text-sm text-slate-600 mt-1">Open to collaboration, conversation, and new ideas.</p>
-    </div>
-
-    <div class="bg-white rounded-2xl p-6 border border-slate-100 max-w-2xl reveal">
-      <p class="text-sm text-slate-700">Email: <a class="text-[color:var(--primary)]" href="mailto:e4hong@uwaterloo.ca">e4hong@uwaterloo.ca</a></p>
-      <p class="text-sm text-slate-700 mt-2">LinkedIn: <a class="text-[color:var(--primary)]" href="https://www.linkedin.com/in/edward-hong-1062a4250/" target="_blank" rel="noreferrer">Profile</a></p>
-    </div>
-
-    <div class="mt-8 text-center text-sm text-slate-500 reveal">2025-2026</div>
+    <div class="when mt-8 text-center">2025-2026</div>
   </footer>
 
-  <!-- Background network: same dots, lines and colours. It now answers the cursor, the scroll and a click. -->
-  <script>
-  (function(){
-    const canvas = document.getElementById('bgCanvas');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: true });
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  <dialog id="overlay" aria-labelledby="zoomTitle">
+    <div class="shade"></div>
+    <div class="zoom-panel" tabindex="-1">
+      <div class="zoom-head flex items-start justify-between gap-3">
+        <div>
+          <h4 id="zoomTitle" class="font-bold text-2xl md:text-3xl leading-tight mb-1"></h4>
+          <p id="zoomSub" class="text-lg text-[color:var(--soft)]"></p>
+        </div>
+        <div class="flex items-center gap-3 text-[color:var(--soft)]">
+          <button id="prevImgBtn" class="arrow" aria-label="Previous">&lt;</button>
+          <button id="nextImgBtn" class="arrow" aria-label="Next">&gt;</button>
+          <button id="zoomClose" class="ml-2" aria-label="Close preview">Close</button>
+        </div>
+      </div>
+      <div id="zoomContent"></div>
+    </div>
+  </dialog>
 
-    let w = 0, h = 0;
-    function resize() {
-      w = canvas.clientWidth || window.innerWidth;
-      h = canvas.clientHeight || window.innerHeight;
-      canvas.width = Math.floor(w * DPR);
-      canvas.height = Math.floor(h * DPR);
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    }
-    resize();
-
-    const AREA = Math.max(300000, w * h);
-    const BASE = Math.round(Math.min(120, Math.max(32, AREA / (1100*1100) * 84)));
-    const COUNT = Math.max(28, BASE);
-
-    const particles = [];
-    const waves = [];
-    // the cursor (or finger). 'pull' eases in and out, so the dots part gently instead of jumping
-    const mouse = { x: w/2, y: h/2, active: false, pull: 0 };
-    let push = 0;                                   // how far the page has just been scrolled
-
-    function rand(min, max){ return min + Math.random() * (max - min); }
-
-    let look = { rgb: '99,102,241', node: 1, line: 1 };
-    function readLook() {
-      const s = getComputedStyle(document.documentElement);
-      look = {
-        rgb: s.getPropertyValue('--node-color').trim() || '99,102,241',
-        node: parseFloat(s.getPropertyValue('--node-alpha-mult')) || 1,
-        line: parseFloat(s.getPropertyValue('--line-alpha-mult')) || 1
-      };
-    }
-    readLook();
-
-    /* The page opens on a graphene sheet: a honeycomb that grows outward from the greeting.
-       When the drop at the end of the headline lands, the sheet lets go and becomes the usual loose network. */
-    let bond = 0;
-    function honeycomb(n) {
-      bond = Math.sqrt(w * h * 1.12 / (n * 1.299));
-      const pts = [], R3 = Math.sqrt(3), cx = w * .5, cy = h * .5;
-      for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) for (const b of [0, 1]) {
-        const x = cx + bond * (R3 * i + R3 / 2 * j), y = cy + bond * (1.5 * j + b) - bond * .5;
-        pts.push({ x, y, d: ((x - cx) / w) ** 2 + ((y - cy) / h) ** 2 });
-      }
-      return pts.sort((a, b) => a.d - b.d).slice(0, n);
-    }
-
-    class NodeLocal {
-      constructor() {
-        const margin = 0.08;
-        this.x0 = rand(w * margin, w * (1 - margin));
-        this.y0 = rand(h * margin, h * (1 - margin));
-        this.x = this.x0 + rand(-10, 10);
-        this.y = this.y0 + rand(-10, 10);
-        this.vx = rand(-0.25, 0.25);
-        this.vy = rand(-0.25, 0.25);
-        this.r = rand(1.2, 3.0);
-        this.alpha = rand(0.06, 0.22);
-        this.maxDisp = rand(46, 110);
-        this.held = 0;                              // 1 while it sits in the honeycomb
-        this.born = 1;
-        this.lit = 0;                               // glows for a moment when a wave passes
-      }
-
-      step(dt) {
-        const k = this.held ? 0.03 : 0.010;
-        const dx = (this.held ? this.lx : this.x0) - this.x;
-        const dy = (this.held ? this.ly : this.y0) - this.y;
-        const noise = this.held ? 0.02 : 0.09 * (Math.sin((this.x0 + this.y0) * 0.001 + performance.now()*0.00055));
-        this.vx += (dx * k + noise * (Math.random()-0.5));
-        this.vy += (dy * k + noise * (Math.random()-0.5));
-
-        if (mouse.pull > 0.01) {
-          const mx = this.x - mouse.x;
-          const my = this.y - mouse.y;
-          const dist = Math.sqrt(mx*mx + my*my) + 0.0001;
-          const R = 220;
-          if (dist < R) {
-            const strength = (1 - (dist / R)) * 1.15 * mouse.pull;
-            this.vx += (mx / dist) * strength;
-            this.vy += (my / dist) * strength;
-          }
-        }
-        // bigger dots sit closer to you, so scrolling carries them further
-        this.vy -= push * 0.011 * this.r;
-
-        this.vx *= 0.90;
-        this.vy *= 0.90;
-
-        this.x += this.vx * (dt || 1);
-        this.y += this.vy * (dt || 1);
-
-        if (!this.held) {
-          const ox = this.x - this.x0;
-          const oy = this.y - this.y0;
-          const od = Math.sqrt(ox*ox + oy*oy);
-          if (od > this.maxDisp) {
-            const back = Math.min(26, (od - this.maxDisp)) * 0.06;
-            this.vx -= (ox / od) * back;
-            this.vy -= (oy / od) * back;
-          }
-        }
-        this.lit *= Math.pow(0.955, dt);
-        this.bound += ((this.held ? 1 : 0) - this.bound) * Math.min(1, 0.09 * dt);
-      }
-
-      draw(ctx, rgbStr, alphaMult) {
-        const alpha = Math.min(0.62, (this.alpha * (alphaMult || 1) + this.bound * 0.10 + this.lit * 0.34) * this.born);
-        const r = this.r * (1 + this.lit * 0.7);
-
-        const glowRadius = r * 5.6;
-        const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, glowRadius);
-        g.addColorStop(0, `rgba(${rgbStr},${Math.min(0.44, alpha * 0.88)})`);
-        g.addColorStop(0.35, `rgba(${rgbStr},${Math.max(0.04 * this.born, alpha * 0.5)})`);
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(this.x - glowRadius, this.y - glowRadius, glowRadius*2, glowRadius*2);
-
-        ctx.beginPath();
-        ctx.fillStyle = `rgba(${rgbStr},${0.78})`;
-        ctx.globalAlpha = Math.min(0.86, alpha * 1.05);
-        ctx.arc(this.x, this.y, r, 0, Math.PI*2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    }
-
-    function initParticles(sheet){
-      particles.length = 0;
-      for (let i=0;i<COUNT;i++) { const p = new NodeLocal(); p.bound = 0; particles.push(p); }
-      if (!sheet) return;
-      // every dot takes the free place in the honeycomb nearest to where it will end up
-      const free = honeycomb(COUNT);
-      for (const p of particles) {
-        let best = 0, bd = Infinity;
-        free.forEach((q, i) => { const d = (q.x - p.x0) ** 2 + (q.y - p.y0) ** 2; if (d < bd) { bd = d; best = i; } });
-        const q = free.splice(best, 1)[0];
-        p.x = p.lx = q.x; p.y = p.ly = q.y; p.vx = p.vy = 0; p.held = 1; p.bound = 1; p.born = 0;
-      }
-    }
-
-    function computeNearestNeighbors(k) {
-      const neighbors = new Array(particles.length);
-      for (let i = 0; i < particles.length; i++) {
-        const arr = [];
-        const a = particles[i];
-        for (let j = 0; j < particles.length; j++) {
-          if (i === j) continue;
-          const b = particles[j];
-          const dx = a.x - b.x, dy = a.y - b.y;
-          arr.push({ idx: j, d2: dx*dx + dy*dy });
-        }
-        arr.sort((p,q)=>p.d2 - q.d2);
-        neighbors[i] = arr.slice(0, k).map(x=>x.idx);
-      }
-      return neighbors;
-    }
-
-    let cachedNeighbors = null;
-    let neighborTicker = 0;
-
-    function line(a, b, rgbStr, alpha, width) {
-      ctx.beginPath();
-      ctx.strokeStyle = `rgba(${rgbStr},${alpha})`;
-      ctx.lineWidth = width;
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-
-    function drawConnections(rgbStr, lineAlphaMult) {
-      const TH = 160;
-      ctx.save();
-
-      neighborTicker++;
-      if (!cachedNeighbors || neighborTicker % 5 === 0) {
-        cachedNeighbors = computeNearestNeighbors(4);
-      }
-
-      for (let i = 0; i < particles.length; i++) {
-        const a = particles[i];
-        const list = cachedNeighbors[i] || [];
-        for (let j = 0; j < list.length; j++) {
-          const b = particles[list[j]];
-          const dx = a.x - b.x, dy = a.y - b.y;
-          const dist = Math.sqrt(dx*dx + dy*dy);
-          const loose = (1 - Math.min(a.bound, b.bound)) * Math.min(a.born, b.born);
-          const alpha = Math.max(0, 0.20 * (1 - dist / (TH*1.1))) * (lineAlphaMult || 1) * loose * (1 + (a.lit + b.lit) * 1.3);
-          if (alpha > 0.01) line(a, b, rgbStr, alpha, 0.9);
-        }
-      }
-
-      const TH2 = 220;
-      for (let i = 0; i < particles.length; i++) {
-        const a = particles[i];
-        for (let j = i+1; j < particles.length; j++) {
-          const b = particles[j];
-          const dx = a.x - b.x, dy = a.y - b.y;
-          const d2 = dx*dx + dy*dy;
-          if (d2 < TH2*TH2) {
-            const dist = Math.sqrt(d2);
-            const held = Math.min(a.bound, b.bound), born = Math.min(a.born, b.born);
-            const alpha = Math.max(0, 0.10 * (1 - dist/TH2)) * (lineAlphaMult || 1) * (1 - held) * born * (1 + (a.lit + b.lit) * 1.3);
-            if (alpha > 0.008) line(a, b, rgbStr, alpha * 0.95, 0.6 * Math.max(0.6, (1 - dist/TH2) + 0.25));
-            // a bond of the honeycomb
-            if (held > 0.02 && a.held !== undefined && Math.hypot(a.lx - b.lx, a.ly - b.ly) < bond * 1.08)
-              line(a, b, rgbStr, 0.30 * held * born * (lineAlphaMult || 1), 1.1);
-          }
-        }
-      }
-
-      // the network reaches for the cursor
-      if (mouse.pull > 0.02) for (const p of particles) {
-        const d = Math.hypot(p.x - mouse.x, p.y - mouse.y);
-        if (d < 230) line(p, mouse, rgbStr, 0.24 * (1 - d / 230) * mouse.pull * (lineAlphaMult || 1) * p.born, 0.9);
-      }
-      ctx.restore();
-    }
-
-    let raf = null, last = 0, began = 0, paused = false;
-    function frame(now, dt, real) {
-      ctx.clearRect(0,0,w,h);
-      const bg = ctx.createLinearGradient(0,0,0,h);
-      bg.addColorStop(0, 'rgba(255,255,255,0.02)');
-      bg.addColorStop(1, 'rgba(240,248,255,0.02)');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0,0,w,h);
-
-      for (const p of particles) if (p.born < 1)
-        p.born = Math.min(1, Math.max(0, (now - began - Math.hypot(p.lx - w * .3, p.ly - h * .3) * .62) / 420));
-
-      for (const v of waves) {
-        v.r += v.speed * real;                      // keeps its pace on slow computers too
-        for (const p of particles) {
-          const dx = p.x - v.x, dy = p.y - v.y, d = Math.hypot(dx, dy) + .001;
-          if (d > v.r || v.hit.has(p)) continue;
-          v.hit.add(p); p.held = 0;
-          const kick = v.power * Math.max(.25, 1 - d / 1100);
-          p.vx += dx / d * kick; p.vy += dy / d * kick; p.lit = Math.min(1, p.lit + kick / 14);
-        }
-      }
-      for (let i = waves.length; i--;) if (waves[i].r > Math.hypot(w, h)) waves.splice(i, 1);
-
-      mouse.pull += ((mouse.active ? 1 : 0) - mouse.pull) * Math.min(1, .08 * dt);
-      for (let p of particles) p.step(dt);
-      push = 0;
-
-      drawConnections(look.rgb, look.line);
-      for (let p of particles) p.draw(ctx, look.rgb, look.node);
-    }
-    function loop(now){
-      const real = Math.min(9, (now - last) / 16.66), dt = Math.min(1.8, real);
-      last = now;
-      frame(now, dt, real);
-      raf = requestAnimationFrame(loop);
-    }
-    function run() { cancelAnimationFrame(raf); last = performance.now(); if (!calm && !paused) raf = requestAnimationFrame(loop); }
-
-    function point(x, y) {
-      mouse.x = x; mouse.y = y; mouse.active = true;
-      clearTimeout(mouse._t);
-      mouse._t = setTimeout(()=>{ mouse.active = false; }, 1400);
-    }
-    // The canvas sits behind the page and cannot receive the cursor itself, so the window listens for it.
-    window.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') point(e.clientX, e.clientY); }, { passive: true });
-    window.addEventListener('touchmove', e => { if (e.touches[0]) point(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-    window.addEventListener('pointerdown', e => net.wave(e.clientX, e.clientY, 7), { passive: true });
-    document.addEventListener('pointerleave', () => { mouse.active = false; });
-
-    let lastY = window.scrollY;
-    window.addEventListener('scroll', () => { const y = window.scrollY; push = Math.max(-90, Math.min(90, push + y - lastY)); lastY = y; }, { passive: true });
-
-    window.addEventListener('resize', function(){
-      const was = w; resize();
-      if (Math.abs(w - was) > 2) { initParticles(false); cachedNeighbors = null; }      // phones change height all the time while scrolling
-      if (calm) frame(0, 0, 0);
-    }, { passive: true });
-
-    window.net = {
-      // a ring that travels out from a point and nudges every dot it passes
-      wave(x, y, power) { if (!calm && !paused) waves.push({ x, y, r: 0, speed: 17, power: power || 9, hit: new Set() }); },
-      start(sheet) { began = performance.now(); initParticles(sheet && !calm); cachedNeighbors = null; run(); if (calm) frame(0, 0, 0); },
-      pause(on) { paused = on; run(); },
-      look() { readLook(); if (calm) frame(0, 0, 0); }
-    };
-  })();
-  </script>
-
-  <!-- Main scripts -->
-  <script>
-  (function(){
-    const ROOT = document.documentElement;
-    const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;            // visitors who asked their device for less motion get none of this
-    const mouseLike = matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const mix = (a, b, t) => a + (b - a) * t;
+  <script type="module">
+    const root = document.documentElement;
+    const $ = (s, from = document) => from.querySelector(s), $$ = (s, from = document) => [...from.querySelectorAll(s)];
+    const on = (el, types, fn, opts) => { for (const type of types.split(' ')) el.addEventListener(type, fn, opts); };
     const make = (tag, props, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
     const wait = ms => new Promise(r => setTimeout(r, ms));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;              // visitors who asked their device for less motion get none of this
+    const mouseLike = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-    /* ------------------------------------------------------------------
-       Springs. Everything that follows the hand runs on these.
-       ------------------------------------------------------------------ */
+    /* ---------- springs: everything that follows the hand runs on these ---------- */
     const moving = new Set();
-    let then = 0, awake = false;
+    let then = 0;
     function tick(now) {
-      const dt = clamp((now - then) / 1000, .001, .08);
+      const dt = clamp((now - then) / 1000, .001, .25);
       then = now;
       for (const step of moving) if (step(dt) === false) moving.delete(step);
-      if (moving.size) requestAnimationFrame(tick); else awake = false;
+      if (moving.size) requestAnimationFrame(tick);
     }
     function move(step) {
+      if (!moving.size) { then = performance.now(); requestAnimationFrame(tick); }
       moving.add(step);
-      if (!awake) { awake = true; then = performance.now(); requestAnimationFrame(tick); }
     }
     class Spring {
-      constructor(x = 0, k = 170, c = 16) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
+      constructor(x, k, c) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
       step(dt) {
-        for (let n = Math.ceil(dt / .009), i = 0; i < n; i++) {
-          this.v += (-this.k * (this.x - this.to) - this.c * this.v) * dt / n;
+        if (calm) { this.x = this.to; this.v = 0; }
+        else for (let n = Math.ceil(dt / .009), i = 0; i < n; i++) {
+          this.v += (this.k * (this.to - this.x) - this.c * this.v) * dt / n;
           this.x += this.v * dt / n;
         }
-        return this.x;
       }
       get still() { return Math.abs(this.v) < .02 && Math.abs(this.x - this.to) < .004; }
     }
-    // the same springs as easing curves, for one-shot moves
+    // several springs that redraw one thing for as long as any of them moves; calling the result wakes them
+    function springs(list, draw) {
+      const run = dt => { for (const s of list) s.step(dt); draw(); return !list.every(s => s.still); };
+      return () => move(run);
+    }
+    // the same springs written out as easing curves, for one-shot moves
     function curve(k, c) {
-      const s = new Spring(0, k, c), out = [0]; s.to = 1;
-      for (let i = 0; i < 110 && !(s.still && i > 12); i++) { s.step(1 / 60); out.push(+s.x.toFixed(4)); }
-      out.push(1);
-      const easing = `linear(${out})`;
-      return { easing: CSS.supports('transition-timing-function', easing) ? easing : 'cubic-bezier(.22,.9,.35,1)', duration: out.length * 1000 / 60 };
+      const s = new Spring(0, k, c), points = [0];
+      for (s.to = 1; !s.still && points.length < 110;) { s.step(1 / 60); points.push(+s.x.toFixed(4)); }
+      const easing = `linear(${points},1)`;
+      return { easing: CSS.supports('transition-timing-function', easing) ? easing : 'cubic-bezier(.22,.9,.35,1)', duration: points.length * 1000 / 60 };
     }
     const SOFT = curve(130, 16), POP = curve(230, 13), GLIDE = { easing: 'cubic-bezier(.2,.8,.2,1)', duration: 780 };
-    const play = (el, frames, how) => el.animate(frames, { fill: 'backwards', ...how });
+    root.style.setProperty('--spring', curve(170, 16).easing);
+    const play = (el, frames, how) => el.animate(frames, { fill: 'backwards', ...how, ...(calm && { delay: 0, duration: 0 }) });
+    const enter = (el, from, how, delay) => play(el, { opacity: [0, 1, 1], transform: [from, 'none'] }, { ...how, delay });
 
-    /* ------------------------------------------------------------------
-       Things arriving as you scroll
-       ------------------------------------------------------------------ */
-    let speed = 0, lastY = scrollY, lastT = 0;                                        // scrolling speed, in px per ms
-    addEventListener('scroll', () => {
-      const t = performance.now(), y = scrollY;
-      speed = t - lastT > 160 ? 0 : mix(speed, (y - lastY) / Math.max(6, t - lastT), .5);
-      lastY = y; lastT = t;
+    /* ---------- the background network: it answers the cursor, the scroll and a click ---------- */
+    const canvas = $('#bgCanvas'), pen = canvas.getContext('2d'), hand = { x: 0, y: 0, pull: 0, until: 0 };
+    const any = (a, b) => mix(a, b, Math.random());
+    let W, H, bond, look, dots = [], scrolled = 0, began = 0, paused = false;
+
+    function fit() {
+      const sharp = clamp(devicePixelRatio, 1, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = W * sharp; canvas.height = H * sharp;
+      pen.scale(sharp, sharp);
+    }
+    function scatter(sheet) {
+      dots = Array.from({ length: clamp(Math.round(W * H / 14405), 32, 120) }, () => {
+        const x0 = any(.08, .92) * W, y0 = any(.08, .92) * H;
+        return {
+          x0, y0, x: x0 + any(-10, 10), y: y0 + any(-10, 10), vx: 0, vy: 0, lx: x0, ly: y0,
+          r: any(1.2, 3), alpha: any(.06, .22), reach: any(46, 110), held: 0, bound: 0, born: 1, lit: 0,
+        };
+      });
+      if (!sheet) return;
+      // the page opens on a graphene sheet: every dot starts in the free place of a honeycomb nearest to where it will end up
+      bond = Math.sqrt(W * H * 1.12 / (dots.length * 1.299));
+      const nearest = (x, y, w = 1, h = 1) => (p, q) => Math.hypot((p[0] - x) / w, (p[1] - y) / h) - Math.hypot((q[0] - x) / w, (q[1] - y) / h);
+      let places = [];
+      for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) for (const k of [-.5, .5])
+        places.push([W / 2 + bond * Math.sqrt(3) * (i + j / 2), H / 2 + bond * (1.5 * j + k)]);
+      places = places.sort(nearest(W / 2, H / 2, W, H)).slice(0, dots.length);
+      for (const p of dots) {
+        const [lx, ly] = places.sort(nearest(p.x0, p.y0)).shift();
+        Object.assign(p, { lx, ly, x: lx, y: ly, held: 1, bound: 1, born: 0 });
+      }
+    }
+    function step(p, t, now) {
+      const pull = p.held ? .03 : .01, stir = p.held ? .02 : .09 * Math.sin((p.x0 + p.y0) * .001 + now * .00055);
+      p.vx += ((p.held ? p.lx : p.x0) - p.x) * pull + stir * any(-.5, .5);
+      p.vy += ((p.held ? p.ly : p.y0) - p.y) * pull + stir * any(-.5, .5) - scrolled * .011 * p.r;      // bigger dots sit closer, so scrolling carries them further
+      push(p, hand.x, hand.y, d => Math.max(0, 1 - d / 220) * 1.15 * hand.pull);
+      p.x += (p.vx *= .9) * t; p.y += (p.vy *= .9) * t;
+      if (!p.held) push(p, p.x0, p.y0, d => -.06 * clamp(d - p.reach, 0, 26));                          // never too far from home
+      p.lit *= .955 ** t;
+      p.bound = mix(p.bound, p.held, Math.min(1, .09 * t));
+      p.born = clamp((now - began - Math.hypot(p.lx - W * .3, p.ly - H * .3) * .62) / 420, p.born, 1);  // the sheet grows outward from the greeting
+      p.near = 0;
+    }
+    function push(p, x, y, power) {
+      const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) + .001, f = power(d);
+      p.vx += dx / d * f; p.vy += dy / d * f;
+    }
+    const ink = alpha => `rgba(${look.rgb},${alpha})`;
+    function line(a, b, alpha, width) {
+      if (alpha < .008) return;
+      pen.strokeStyle = ink(alpha); pen.lineWidth = width;
+      pen.beginPath(); pen.moveTo(a.x, a.y); pen.lineTo(b.x, b.y); pen.stroke();
+    }
+    function lines() {
+      const pairs = [];
+      for (let i = 0; i < dots.length; i++) for (let j = 0; j < i; j++) {
+        const a = dots[i], b = dots[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < 220) pairs.push({ a, b, d });
+      }
+      for (const { a, b, d } of pairs.sort((p, q) => p.d - q.d)) {
+        const close = (a.near++ < 4) + (b.near++ < 4);                                                  // the four nearest neighbours get a stronger line
+        const held = Math.min(a.bound, b.bound), shown = Math.min(a.born, b.born) * look.line;
+        const loose = .095 * (1 - d / 220) + .2 * close * Math.max(0, 1 - d / 176);
+        line(a, b, loose * shown * (1 - held) * (1 + 1.3 * (a.lit + b.lit)), close ? .9 : Math.max(.36, .75 - d / 367));
+        if (held > .02 && Math.hypot(a.lx - b.lx, a.ly - b.ly) < bond * 1.08) line(a, b, .3 * held * shown, 1.1);      // a bond of the honeycomb
+      }
+      for (const p of dots) line(p, hand, .24 * (1 - Math.hypot(p.x - hand.x, p.y - hand.y) / 230) * hand.pull * look.line * p.born, .9);   // it reaches for the cursor
+    }
+    function glow(p) {
+      const alpha = Math.min(.62, (p.alpha * look.node + p.bound * .1 + p.lit * .34) * p.born), r = p.r * (1 + p.lit * .7), R = r * 5.6;
+      const halo = pen.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+      halo.addColorStop(0, ink(Math.min(.44, alpha * .88)));
+      halo.addColorStop(.35, ink(Math.max(.04 * p.born, alpha * .5)));
+      halo.addColorStop(1, 'rgba(255,255,255,0)');
+      pen.fillStyle = halo; pen.fillRect(p.x - R, p.y - R, R * 2, R * 2);
+      pen.fillStyle = ink(.78 * alpha * 1.05); pen.beginPath(); pen.arc(p.x, p.y, r, 0, 7); pen.fill();
+    }
+    function network(dt) {
+      const now = performance.now(), t = Math.min(1.8, dt * 60);
+      hand.pull = mix(hand.pull, now < hand.until, Math.min(1, .08 * t));
+      for (const p of dots) step(p, t, now);
+      scrolled = 0;
+      pen.clearRect(0, 0, W, H);
+      lines(); dots.forEach(glow);
+      return !paused && !calm;
+    }
+    // a ring that travels out from a point and nudges every dot it passes
+    function wave(x, y, power) {
+      for (const p of dots) {
+        const d = Math.hypot(p.x - x, p.y - y), kick = power * Math.max(.25, 1 - d / 1100);
+        setTimeout(() => { if (!paused) { push(p, x, y, () => kick); p.held = 0; p.lit = Math.min(1, p.lit + kick / 14); } }, d);
+      }
+    }
+
+    on(window, 'pointermove touchmove', e => {
+      const at = e.touches?.[0] ?? e;
+      Object.assign(hand, { x: at.clientX, y: at.clientY, until: performance.now() + 1400 });
+    }, { passive: true });
+    on(root, 'pointerleave', () => { hand.until = 0; });
+    on(window, 'pointerdown', e => wave(e.clientX, e.clientY, 7));
+    on(window, 'resize', () => {
+      const was = W;
+      fit();
+      if (Math.abs(W - was) > 2) scatter();                                                             // phones change height all the time while scrolling
+      if (calm) network(0);
+    });
+    let lastY = scrollY, lastT = 0, speed = 0;                                                          // scrolling speed, in px per ms
+    on(window, 'scroll', () => {
+      const t = performance.now(), dy = scrollY - lastY;
+      speed = t - lastT > 160 ? 0 : mix(speed, dy / Math.max(6, t - lastT), .5);
+      scrolled = clamp(scrolled + dy, -90, 90); lastY += dy; lastT = t;
     }, { passive: true });
 
-    // headline words rise out of their own line; the plain text goes back in afterwards
-    function riseWords(el, delay) {
-      const text = el.textContent.trim();
-      el.replaceChildren(...text.split(/\s+/).flatMap((w, i) => [i ? ' ' : '', make('span', { className: 'rise' }, make('span', { textContent: w }))]));
-      const all = $$('.rise > span', el).map((s, i) => play(s, { transform: ['translateY(112%) rotate(6deg)', 'none'] }, { ...GLIDE, delay: delay + i * 60 }));
-      all.at(-1).finished.then(() => { el.textContent = text; }, () => { });
+    /* ---------- light and dark: the new theme opens in a circle from the button ---------- */
+    const toggle = $('#darkToggle');
+    let dark = root.classList.contains('dark-mode'), swaps = 0;
+    function setTheme() {
+      root.classList.toggle('dark-mode', dark);
+      toggle.setAttribute('aria-pressed', dark);
+      $('#darkToggleLabel').textContent = dark ? 'Light mode' : 'Dark mode';
+      look = dark ? { rgb: '150,162,255', node: 1.18, line: 1.24 } : { rgb: '99,102,241', node: 1, line: 1 };
+      if (calm && W) network(0);
     }
+    function flip() {
+      dark = !dark;
+      try { localStorage.setItem('eh_portfolio_darkmode', dark ? '1' : '0'); } catch { }
+      const r = toggle.getBoundingClientRect(), x = r.left + 23, y = r.top + 23, mine = ++swaps;
+      wave(x, y, 13);
+      if (calm || !document.startViewTransition) return setTheme();
+      root.classList.add('swapping');
+      const swap = document.startViewTransition(setTheme), far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const circle = { clipPath: [0, far].map(r => `circle(${r}px at ${x}px ${y}px)`) };
+      const how = { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', pseudoElement: '::view-transition-new(root)' };
+      swap.ready.then(() => play(root, circle, how), () => { });
+      swap.finished.finally(() => { if (mine === swaps) root.classList.remove('swapping'); });
+    }
+    on(toggle, 'click', flip);
+    on(window, 'click', e => {                                                                          // while the circle opens, presses land on the page itself
+      const r = toggle.getBoundingClientRect();
+      if (e.target === root && Math.hypot(e.clientX - r.left - 23, e.clientY - r.top - 23) < 26) flip();
+    });
+    setTheme();
 
-    const PART = '.logo-square, .img-card, .space-y-2 > div, ul.list-disc > li, #research .mb-2, #contact .bg-white p';
-    function enterBlock(el) {
-      el.classList.add('show');
-      const dot = $('.dot', el);
-      if (dot) setTimeout(() => dot.classList.add('on'), 900);
-      if (calm) return;
-      const title = $('h3', el), side = el.getBoundingClientRect().left > innerWidth / 2 ? 90 : 0;
-      if (el.matches('.bg-white, section')) {
-        // cards lean back a little when they are scrolled in fast, then settle
-        const lean = clamp(-speed * 6, -15, 15);
-        play(el, { opacity: [0, 1, 1, 1], transform: [`perspective(1100px) translateY(58px) rotateX(${lean}deg) scale(.965)`, 'perspective(1100px) translateY(0px) rotateX(0deg) scale(1)'] }, { ...SOFT, delay: side });
+    // from here on the page has its final layout (or Tailwind cannot be reached)
+    for (const t = performance.now(); getComputedStyle($('main')).maxWidth === 'none' && performance.now() - t < 1500;) await new Promise(requestAnimationFrame);
+
+    /* ---------- things arriving as you scroll ---------- */
+    // a title's words rise out of their own line; the plain text goes back in afterwards
+    function rise(el, delay) {
+      const text = el.textContent;
+      el.replaceChildren(...text.split(' ').flatMap((w, i) => [i ? ' ' : '', make('span', { className: 'rise' }, make('span', { textContent: w }))]));
+      const words = $$('.rise > span', el).map((s, i) => play(s, { transform: ['translateY(112%) rotate(6deg)', 'none'] }, { ...GLIDE, delay: delay + i * 60 }));
+      words.at(-1).finished.then(() => { el.textContent = text; });
+    }
+    // everything inside one card or section comes in one after the other
+    function arrive(el) {
+      const host = el.parentElement.closest('.card, section, footer') ?? el, now = performance.now(), delay = Math.max(0, (host.next ?? 0) - now);
+      host.next = now + delay + (el.matches('h3') ? 200 : 75);
+      if (el.matches('h3')) rise(el, delay);
+      else if (el.matches('.card')) {                                                                   // cards lean back when they are scrolled in fast
+        el.next = now + delay + 200;
+        enter(el, `perspective(1100px) translateY(58px) rotateX(${clamp(-speed * 6, -15, 15)}deg) scale(.965)`, SOFT, delay);
       }
-      if (title) {
-        riseWords(title, el.matches('section') ? 160 : 0);
-        const under = title.nextElementSibling;
-        if (under) play(under, { opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { ...GLIDE, delay: 260 });
-      } else if (!el.matches('.bg-white')) play(el, { opacity: [0, 1], transform: ['translateY(14px)', 'none'] }, GLIDE);
-      if (dot) play(dot, { scale: [0, 1] }, { ...POP, delay: 520 });
-    }
-    function enterPart(el, delay) {
-      el.style.opacity = '';
-      if (calm) return;
-      if (el.matches('.logo-square')) play(el, { opacity: [0, 1, 1], scale: [.55, 1], rotate: ['-14deg', '0deg'] }, { ...POP, delay });
+      else if (el.matches('.logo-square')) enter(el, 'rotate(-14deg) scale(.55)', POP, delay);
+      else if (el.matches('.dot')) enter(el, 'scale(0)', POP, delay + 250);
       else if (el.matches('.img-card')) {
-        play(el, { opacity: [0, 1, 1], scale: [.94, 1] }, { ...SOFT, delay });
-        const img = $('img.thumb', el); if (img) play(img, { transform: ['scale(1.16)', 'none'] }, { ...GLIDE, duration: 1300, delay });
-      } else play(el, { opacity: [0, 1], transform: ['translateX(-14px)', 'none'] }, { ...GLIDE, duration: 620, delay });
+        enter(el, 'scale(.94)', SOFT, delay);
+        play($('img', el), { transform: ['scale(1.16)', 'none'] }, { ...GLIDE, duration: 1300, delay });
+      }
+      else enter(el, el.matches('h3 + p') ? 'translateY(12px)' : 'translateX(-14px)', { ...GLIDE, duration: 620 }, delay);
     }
-    function showAll() { for (const el of $$('.reveal')) el.classList.add('show'); for (const el of $$(PART)) el.style.opacity = ''; }
-    function watch(later) {
-      const blocks = $$('.reveal').filter(el => !el.id.startsWith('hero')), parts = blocks.flatMap(b => $$(PART, b));
-      const seen = new Map();                                                         // when each block came in
-      const eye = new IntersectionObserver(list => {
-        const now = performance.now();
-        list.sort((a, b) => parts.includes(a.target) - parts.includes(b.target));
-        const row = new Map();
-        for (const e of list) {
-          const el = e.target, gone = e.boundingClientRect.bottom < 0;
-          if (!e.isIntersecting && !gone) continue;
-          eye.unobserve(el);
-          if (gone) { if (parts.includes(el)) el.style.opacity = ''; else el.classList.add('show'); $('.dot', el)?.classList.add('on'); continue; }   // already scrolled past
-          if (!parts.includes(el)) { seen.set(el, now); enterBlock(el); continue; }
-          const block = el.closest('.reveal'), n = row.get(block) || 0, side = block.getBoundingClientRect().left > innerWidth / 2 ? 90 : 0;
-          row.set(block, n + 1);
-          enterPart(el, Math.max(0, 230 + side - (now - (seen.get(block) ?? now))) + n * 75);
-        }
-      }, { threshold: .14 });
-      for (const el of parts) if (!calm) el.style.opacity = 0;
-      setTimeout(() => { for (const el of [...blocks, ...parts]) eye.observe(el); }, later);          // on opening, the greeting goes first
-      addEventListener('beforeprint', showAll);
+    const eye = new IntersectionObserver(list => {
+      for (const { target, isIntersecting, boundingClientRect } of list) {
+        const past = boundingClientRect.bottom < 0;
+        if (!isIntersecting && !past) continue;
+        eye.unobserve(target);
+        target.classList.add('show');
+        if (!past) arrive(target);
+        if (target === rig) setTimeout(() => move(drip), 600);                                          // the syringe comes down
+      }
+    }, { threshold: .14 });
+    function reveal(later) {
+      const all = $$('h3, h3 + p, .card, .card li, .logo-square, .img-card, .dot, #contact .card p, #contact .when');
+      for (const el of all) el.classList.add('reveal');
+      setTimeout(() => all.forEach(el => eye.observe(el)), later);
     }
 
-    /* ------------------------------------------------------------------
-       The opening. The greeting springs up, then its full stop falls in like a
-       drop on the goniometer, and the landing shakes the background loose.
-       ------------------------------------------------------------------ */
-    function openPage() {
-      const left = $('#hero-left'), right = $('#hero-right'), hello = $('#hello');
-      left.classList.add('show'); right.classList.add('show');
-      if (calm) { net.start(false); return; }
-      const top = scrollY < innerHeight * .5;
-      net.start(top);
-      if (!top) return;
-
-      play($('header h1'), { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...GLIDE, delay: 60 });
-      play($('header p'), { opacity: [0, 1], transform: ['translateY(-10px)', 'none'] }, { ...GLIDE, delay: 140 });
-      $$('#topnav > a').forEach((a, i) => play(a, { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...POP, delay: 180 + i * 55 }));
-      const over = $('#topnav .over'); if (over) play(over, { opacity: [0, 1], transform: ['translateY(-14px)', 'none'] }, { ...POP, delay: 400 });
-      play($('#darkToggle'), { scale: [0, 1] }, { ...POP, delay: 520 });
+    /* ---------- the opening: the greeting springs up, then its full stop falls in like a drop and shakes the background loose ---------- */
+    function greet() {
+      for (const [what, from, how, delay, gap = 0] of [
+        ['header h1', 'translateY(-14px)', GLIDE, 60],
+        ['header p', 'translateY(-10px)', GLIDE, 140],
+        ['#topnav > *', 'translateY(-14px)', POP, 180, 45],
+        ['#darkToggle', 'scale(0)', POP, 520],
+        ['#hero-left > p', 'translateY(18px)', GLIDE, 560],
+        ['#hero-left .buttons a', 'scale(.7)', POP, 720, 90],
+        ['.pill-nav a', 'translateX(-22px)', POP, 860, 75],
+        ['.snapshot', 'translateY(26px) scale(.95)', SOFT, 240],
+        ['.photo', 'translateY(70px) rotate(-5deg) scale(.9)', POP, 470],
+        ['#hero-right .buttons a', 'scale(.7)', POP, 900, 90],
+      ]) $$(what).forEach((el, i) => enter(el, from, how, delay + i * gap));
 
       // every letter keeps the exact place it has in the finished line
-      const plain = hello.innerHTML, letters = [];
-      const texts = []; for (const w = document.createTreeWalker(hello, NodeFilter.SHOW_TEXT); w.nextNode();) texts.push(w.currentNode);
-      const range = document.createRange();
-      const widths = texts.map(t => [...t.data].map((_, i) => { range.setStart(t, i); range.setEnd(t, i + 1); return range.getBoundingClientRect().width; }));
-      texts.forEach((t, k) => {
-        const out = document.createDocumentFragment(); let word = null;
-        [...t.data].forEach((c, i) => {
-          if (/\s/.test(c)) { out.append(c); word = null; return; }
-          if (!word) { word = make('span', { className: 'wd' }); out.append(word); }
-          const s = make('span', { className: 'ch', textContent: c }); s.style.width = widths[k][i] + 'px';
-          word.append(s); letters.push(s);
+      const hello = $('#hello'), plain = hello.innerHTML, texts = [hello.firstChild, hello.lastChild.firstChild], range = new Range();
+      const widths = texts.flatMap(t => [...t.data].map((_, i) => { range.setStart(t, i); range.setEnd(t, i + 1); return range.getBoundingClientRect().width; }));
+      for (const t of texts) t.replaceWith(...t.data.split(/(\s)/).filter(Boolean).map(word => {
+        const letters = [...word].map(c => make('span', { className: 'ch', textContent: c, style: `width:${widths.shift()}px` }));
+        return word === ' ' ? word : make('span', { className: 'wd' }, ...letters);
+      }));
+      const letters = $$('.ch', hello), stop = letters.pop(), at = stop.getBoundingClientRect();
+      letters.forEach((s, i) => enter(s, 'translateY(.95em) rotate(14deg) scale(.7)', POP, 200 + i * 38));
+      stop.style.transformOrigin = '50% 80%';                                                           // it stands on the line of the text
+      const fall = { transform: ['translateY(-3em) scale(.86,1.2)', 'scale(.86,1.2)'], opacity: [0, 1, 1, 1] };
+      play(stop, fall, { duration: 380, delay: 1080, easing: 'cubic-bezier(.5,0,.95,.55)' });
+      play(stop, { transform: ['scale(2,.45)', 'none'] }, { ...POP, delay: 1460, fill: 'none' }).finished.then(() => { hello.innerHTML = plain; });
+      setTimeout(() => wave(at.left + at.width / 2, at.top + at.height * .8, 11), 1460);
+    }
+
+    /* ---------- things that follow the cursor ---------- */
+    const watchHand = fn => on(window, 'pointermove', fn, { passive: true });
+    if (mouseLike && !calm) {
+      // cards lean with the speed of the cursor and lie flat again when it rests
+      for (const el of $$('main .card:not(section)')) {
+        const rx = new Spring(0, 140, 10), ry = new Spring(0, 140, 10), up = new Spring(0, 220, 15), max = clamp(2600 / el.offsetWidth, 1.8, 5);
+        const wake = springs([rx, ry, up], () => {
+          const [a, b] = [rx, ry].map(s => +clamp(s.x, -max, max).toFixed(2));
+          el.style.transform = `translateY(${up.x.toFixed(2)}px)` + (a || b ? ` perspective(1000px) rotateX(${a}deg) rotateY(${b}deg)` : '');
         });
-        t.replaceWith(out);
-      });
-      const stop = letters.pop();
-      letters.forEach((s, i) => play(s, { opacity: [0, 1, 1, 1], transform: ['translateY(.95em) rotate(14deg) scale(.7)', 'none'] }, { ...POP, delay: 200 + i * 38 }));
-
-      const foot = make('i', {}); foot.style.cssText = 'display:inline-block;width:0;height:0'; stop.append(foot);
-      const box = stop.getBoundingClientRect(), base = foot.getBoundingClientRect().bottom; foot.remove();
-      stop.style.transformOrigin = `50% ${base - box.top}px`;
-      const land = 1080;
-      play(stop, [
-        { transform: 'translateY(-3.1em) scale(.86,1.2)', opacity: 0, easing: 'cubic-bezier(.5,0,.9,.5)' },
-        { transform: 'translateY(-2.7em) scale(.86,1.2)', opacity: 1, offset: .1, easing: 'cubic-bezier(.5,0,.95,.55)' },
-        { transform: 'translateY(0) scale(.86,1.2)', offset: .36, easing: 'ease-out' },
-        { transform: 'translateY(0) scale(2.1,.42)', offset: .44, easing: 'ease-in-out' },
-        { transform: 'translateY(-.2em) scale(.82,1.22)', offset: .6, easing: 'ease-in-out' },
-        { transform: 'translateY(0) scale(1.35,.74)', offset: .74, easing: 'ease-in-out' },
-        { transform: 'translateY(0) scale(.94,1.08)', offset: .87, easing: 'ease-in-out' },
-        { transform: 'none' }
-      ], { duration: 1050, delay: land }).finished.then(() => { hello.innerHTML = plain; }, () => { });
-      setTimeout(() => net.wave(box.left + box.width / 2, base, 11), land + 390);
-
-      play($('#hero-left > p'), { opacity: [0, 1], transform: ['translateY(18px)', 'none'] }, { ...GLIDE, delay: 560 });
-      $$('#hero-left .mt-6 > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], scale: [.7, 1] }, { ...POP, delay: 720 + i * 90 }));
-      $$('.pill-nav > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], transform: ['translateX(-22px)', 'none'] }, { ...POP, delay: 860 + i * 75 }));
-
-      const snap = $('.snapshot'), photo = $('.photo');
-      play(snap, { opacity: [0, 1, 1], transform: ['translateY(26px) scale(.95)', 'none'] }, { ...SOFT, delay: 240 });
-      play(photo, { opacity: [0, 1, 1, 1], transform: ['translateY(70px) rotate(-5deg) scale(.9)', 'none'] }, { ...POP, delay: 470 });
-      $$('#hero-right .mt-4 > a').forEach((a, i) => play(a, { opacity: [0, 1, 1], scale: [.7, 1] }, { ...POP, delay: 900 + i * 90 }));
+        let at;
+        on(el, 'pointerenter', e => { at = e; up.to = -4; wake(); });
+        on(el, 'pointermove', e => { ry.v += (e.clientX - at.clientX) * .5; rx.v -= (e.clientY - at.clientY) * .5; at = e; wake(); });
+        on(el, 'pointerleave', () => { up.to = 0; wake(); });
+      }
+      // buttons lean toward a nearby cursor
+      for (const el of $$('.magnet')) {
+        const x = new Spring(0, 190, 12), y = new Spring(0, 190, 12);
+        const wake = springs([x, y], () => { el.style.setProperty('--mx', x.x.toFixed(2) + 'px'); el.style.setProperty('--my', y.x.toFixed(2) + 'px'); });
+        watchHand(e => {
+          const r = el.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2 + x.x, dy = e.clientY - r.top - r.height / 2 + y.x;
+          const near = clamp(1 - Math.max(Math.abs(dx) - r.width / 2, Math.abs(dy) - r.height / 2) / 30, 0, 1);
+          x.to = clamp(dx * .26, -10, 10) * near; y.to = clamp(dy * .34, -8, 8) * near;
+          if (near || !x.still || !y.still) wake();
+        });
+      }
+      // the view inside the portrait shifts slightly, like looking through a window
+      const view = $('.photo img'), x = new Spring(0, 60, 14), y = new Spring(0, 60, 14);
+      const wake = springs([x, y], () => { view.style.translate = `${x.x.toFixed(2)}px ${y.x.toFixed(2)}px`; });
+      watchHand(e => { x.to = (.5 - e.clientX / innerWidth) * 13; y.to = (.5 - e.clientY / innerHeight) * 11; wake(); });
     }
 
-    /* ------------------------------------------------------------------
-       Cards lean with the speed of the cursor and lie flat again when it rests
-       ------------------------------------------------------------------ */
-    function leans(el) {
-      const rx = new Spring(0, 140, 10), ry = new Spring(0, 140, 10), up = new Spring(0, 220, 15);
-      let vx = 0, vy = 0, at = null, over = false;
-      const max = clamp(2600 / el.offsetWidth, 1.8, 5);
-      const run = dt => {
-        vx *= Math.exp(-dt * 8); vy *= Math.exp(-dt * 8);
-        ry.to = over ? clamp(vx * 3.4, -max, max) : 0; rx.to = over ? clamp(-vy * 3.4, -max, max) : 0;
-        rx.step(dt); ry.step(dt); up.step(dt);
-        const flat = Math.abs(rx.x) + Math.abs(ry.x) < .02 && Math.abs(rx.v) + Math.abs(ry.v) < .1;
-        el.style.transform = flat ? (over || Math.abs(up.x) > .05 ? `translateY(${up.x.toFixed(2)}px)` : '') : `perspective(1000px) translateY(${up.x.toFixed(2)}px) rotateX(${rx.x.toFixed(3)}deg) rotateY(${ry.x.toFixed(3)}deg)`;
-        return !(flat && up.still && Math.abs(vx) + Math.abs(vy) < .02);
-      };
-      el.addEventListener('pointerenter', e => { over = true; at = e; up.to = -4; move(run); });
-      el.addEventListener('pointermove', e => {
-        const t = Math.max(1, e.timeStamp - at.timeStamp);
-        vx = mix(vx, (e.clientX - at.clientX) / t, .3); vy = mix(vy, (e.clientY - at.clientY) / t, .3); at = e;
-        move(run);
-      });
-      el.addEventListener('pointerleave', () => { over = false; up.to = 0; move(run); });
-    }
-    if (mouseLike && !calm) $$('.experience-card, #prototypes .bg-white').forEach(leans);
-
-    // Pick something up: it swings with your speed, and springs home unless 'thrown' takes it.
+    // pick something up: it swings with your speed, and springs home unless 'thrown' takes it
     function grabbable(el, thrown) {
       if (calm) return;
       const x = new Spring(0, 170, 13), y = new Spring(0, 170, 13), turn = new Spring(0, 130, 8);
-      let g = null;
-      const run = dt => {
-        if (g) { g.v *= Math.exp(-dt * 11); turn.to = clamp(g.v * 11, -17, 17); }
-        x.step(dt); y.step(dt); turn.step(dt);
-        const home = !g && x.still && y.still && turn.still;
-        el.style.transform = home ? '' : `translate(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px) rotate(${turn.x.toFixed(2)}deg)`;
-        return !home;
-      };
-      el.addEventListener('pointerdown', e => {
-        if (e.button) return;
-        el.setPointerCapture(e.pointerId);
-        g = { x: e.clientX - x.x, y: e.clientY - y.x, lx: e.clientX, t: e.timeStamp, v: 0 };
-        x.k = y.k = 900; x.c = y.c = 56;
+      const wake = springs([x, y, turn], () => {
+        el.style.transform = `translate(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px) rotate(${clamp(turn.x, -17, 17).toFixed(2)}deg)`;
       });
-      el.addEventListener('pointermove', e => {
-        if (!g) return;
-        g.v = mix(g.v, (e.clientX - g.lx) / Math.max(1, e.timeStamp - g.t), .35); g.lx = e.clientX; g.t = e.timeStamp;
-        x.to = e.clientX - g.x; y.to = e.clientY - g.y; if (Math.hypot(x.to, y.to) > 4) el.moved = true;
-        move(run);
+      let at = null, v = 0;
+      on(el, 'pointerdown', e => { if (!e.button) { el.setPointerCapture(e.pointerId); at = e; v = 0; } });
+      on(el, 'pointermove', e => {
+        if (!at) return;
+        const dx = e.clientX - at.clientX;
+        v = mix(v, dx / Math.max(1, e.timeStamp - at.timeStamp), .35);
+        x.x = x.to += dx; y.x = y.to += e.clientY - at.clientY; turn.v += dx * 1.5; at = e;
+        wake();
       });
-      const let_go = () => {
-        if (!g) return;
-        const v = g.v; g = null; turn.to = 0; x.k = y.k = 170; x.c = y.c = 13;
-        if (thrown && thrown(x.to, v)) return moving.delete(run);
-        x.to = y.to = 0; move(run); setTimeout(() => { el.moved = false; }, 0);
-      };
-      el.addEventListener('pointerup', let_go); el.addEventListener('pointercancel', let_go);
-      el.addEventListener('dragstart', e => e.preventDefault());
+      on(el, 'pointerup pointercancel', e => {
+        if (!at) return;
+        if (e.timeStamp - at.timeStamp > 90) v = 0;                                                     // it was held still before it was let go
+        at = null;
+        if (!thrown?.(x.to, v)) { x.to = y.to = 0; wake(); }
+      });
     }
-    const photo = $('.photo');
-    grabbable(photo);
-    // the view inside the photo shifts slightly with the cursor, like looking through a window
-    if (mouseLike && !calm) {
-      const img = $('img', photo), px = new Spring(0, 60, 14), py = new Spring(0, 60, 14);
-      const run = dt => { px.step(dt); py.step(dt); img.style.translate = `${px.x.toFixed(2)}px ${py.x.toFixed(2)}px`; return !(px.still && py.still); };
-      addEventListener('pointermove', e => {
-        if (scrollY > innerHeight) return;
-        px.to = (.5 - e.clientX / innerWidth) * 13; py.to = (.5 - e.clientY / innerHeight) * 11; move(run);
-      }, { passive: true });
-    }
+    grabbable($('.photo'));
 
-    /* ------------------------------------------------------------------
-       Menus and buttons
-       ------------------------------------------------------------------ */
-    // top menu: the blue button behind "Contact" slides under whatever you point at, and its text turns white as it passes
-    const nav = $('#topnav');
-    if (nav && !calm) {
-      const links = $$('a', nav), home = links.length - 1;
-      const over = make('div', { className: 'over' }, ...links.map(a => make('span', { textContent: a.textContent })));
-      over.setAttribute('aria-hidden', 'true'); nav.append(over); nav.classList.add('glides');
-      const l = new Spring(0, 200, 22), r = new Spring(0, 200, 22), press = new Spring(0, 420, 15);
-      const ends = i => { const a = links[i], pad = i === home ? 0 : 12; return [a.offsetLeft + 16 - pad, a.offsetLeft + 16 + a.offsetWidth + pad]; };
-      const draw = () => {
-        const W = over.offsetWidth, a = Math.min(l.x, r.x), b = Math.max(l.x, r.x), thin = 8 + clamp(Math.abs(l.v + r.v) / 520, 0, 4) + press.x;
-        over.style.clipPath = `inset(${thin.toFixed(2)}px ${(W - b + press.x * -1.4).toFixed(2)}px ${thin.toFixed(2)}px ${(a - press.x * 1.4).toFixed(2)}px round 6px)`;
-      };
-      const run = dt => { l.step(dt); r.step(dt); press.step(dt); draw(); return !(l.still && r.still && press.still); };
-      const jump = i => { [l.x, r.x] = [l.to, r.to] = ends(i); draw(); };
-      const to = i => {
-        const [a, b] = ends(i), right = a > l.x;                                     // the leading edge is quicker, so it stretches on the way
-        [l.k, r.k] = right ? [140, 400] : [400, 140]; l.c = 1.45 * Math.sqrt(l.k); r.c = 1.45 * Math.sqrt(r.k);
-        l.to = a; r.to = b; move(run);
-      };
-      links.forEach((a, i) => {
-        a.addEventListener('pointerenter', () => to(i)); a.addEventListener('focus', () => to(i));
-        a.addEventListener('pointerdown', () => { press.v = 90; move(run); });
+    /* ---------- menus: one highlight slides between the links ---------- */
+    // 'layer' covers the whole menu and is cut down to one link; it rests on 'home', or fades out when there is none
+    function glide(nav, layer, home) {
+      const box = [0, 0, 0, 0].map(() => new Spring(0, 300, 24)), [l, t, r, b] = box, round = getComputedStyle($('a', nav)).borderRadius;
+      let seen = false;
+      const wake = springs(box, () => {
+        const thin = clamp(Math.abs(l.v + r.v) / 520, 0, 4);                                            // thinner the faster it goes
+        layer.style.clipPath = `inset(${t.x + thin}px ${layer.offsetWidth - r.x}px ${layer.offsetHeight - b.x + thin}px ${l.x}px round ${round})`;
       });
-      nav.addEventListener('pointerleave', () => to(home)); nav.addEventListener('focusout', () => to(home));
-      new ResizeObserver(() => jump(home)).observe(nav);
-      jump(home);
-    }
-
-    // hero pills: a highlight glides from one to the next
-    const pills = $('.pill-nav');
-    if (pills && !calm) {
-      const hl = make('i', { className: 'hl' }); pills.append(hl); pills.classList.add('glides');
-      const x = new Spring(0, 260, 21), y = new Spring(0, 260, 21), wide = new Spring(0, 260, 21);
-      let on = false, off;
-      const run = dt => { x.step(dt); y.step(dt); wide.step(dt); hl.style.transform = `translate(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px)`; hl.style.width = wide.x.toFixed(1) + 'px'; return !(x.still && y.still && wide.still); };
-      const show = a => {
-        clearTimeout(off);
-        x.to = a.offsetLeft; y.to = a.offsetTop; wide.to = a.offsetWidth; hl.style.height = a.offsetHeight + 'px';
-        if (!on) { x.x = x.to; y.x = y.to; wide.x = wide.to; }
-        on = true; hl.style.opacity = 1; move(run);
+      const to = (a, jump) => {
+        const from = layer.getBoundingClientRect(), p = a.getBoundingClientRect(), right = p.left - from.left > l.x;
+        l.to = p.left - from.left; r.to = p.right - from.left; t.to = p.top - from.top; b.to = p.bottom - from.top;
+        [l.k, r.k] = right ? [140, 400] : [400, 140];                                                   // the leading edge is quicker, so it stretches on the way
+        for (const s of [l, r]) s.c = 1.45 * Math.sqrt(s.k);
+        if (jump || !seen) for (const s of box) { s.x = s.to; s.v = 0; }
+        seen = true; layer.style.opacity = 1; wake();
       };
-      const hide = () => { on = false; hl.style.opacity = 0; };
-      for (const a of $$('a', pills)) {
-        a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a));
-        a.addEventListener('pointerdown', () => { show(a); if (!mouseLike) off = setTimeout(hide, 900); });
+      nav.append(layer);
+      layer.ariaHidden = 'true';
+      for (const a of $$('a', nav)) {
+        on(a, 'pointerenter focus', () => to(a));
+        on(a, 'pointerdown', () => { l.v += 90; t.v += 90; r.v -= 90; b.v -= 90; wake(); });            // it gives when pressed
       }
-      pills.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); }); pills.addEventListener('focusout', hide);
+      on(nav, 'pointerleave focusout', () => { if (home) to(home); else { seen = false; layer.style.opacity = 0; } });
+      if (home) new ResizeObserver(() => to(home, true)).observe(nav);
     }
-
-    // buttons lean toward a nearby cursor
-    const buttons = $$('#hero-left .mt-6 > a, #hero-right .mt-4 > a');
-    for (const b of buttons) b.replaceChildren(make('span', { className: 'lbl', textContent: b.textContent.trim() }));
-    if (mouseLike && !calm) {
-      const magnets = [...buttons, $('#darkToggle')].map(el => {
-        el.classList.add('magnet');
-        const m = { el, x: new Spring(0, 190, 12), y: new Spring(0, 190, 12) };
-        m.run = dt => {
-          m.x.step(dt); m.y.step(dt); el.style.translate = `${m.x.x.toFixed(2)}px ${m.y.x.toFixed(2)}px`;
-          for (const l of $$('.lbl', el)) l.style.translate = `${(m.x.x * .35).toFixed(2)}px ${(m.y.x * .35).toFixed(2)}px`;
-          return !(m.x.still && m.y.still);
-        };
-        return m;
-      });
-      addEventListener('pointermove', e => {
-        for (const m of magnets) {
-          const r = m.el.getBoundingClientRect(), cx = r.left + r.width / 2 - m.x.x, cy = r.top + r.height / 2 - m.y.x;
-          const dx = e.clientX - cx, dy = e.clientY - cy, gap = Math.max(Math.abs(dx) - r.width / 2, Math.abs(dy) - r.height / 2);
-          const pull = clamp(1 - gap / 30, 0, 1);
-          const tx = clamp(dx * .26, -10, 10) * pull, ty = clamp(dy * .34, -8, 8) * pull;
-          if (tx !== m.x.to || ty !== m.y.to) { m.x.to = tx; m.y.to = ty; move(m.run); }
-        }
-      }, { passive: true });
-    }
+    const links = $$('#topnav a');
+    links.at(-1).className = '';                                                                        // the sliding button takes over from Contact's own blue
+    glide($('#topnav'), make('div', { className: 'over' }, ...links.map(a => make('span', { textContent: a.textContent }))), links.at(-1));
+    glide($('.pill-nav'), make('div', { className: 'hl' }));
 
     // arriving at a section from a menu: its title gives a small hop and the background answers
-    for (const a of $$('a[href^="#"]')) a.addEventListener('click', () => {
-      const goal = document.getElementById(a.hash.slice(1)); if (!goal || calm) return;
-      let was = -1, tries = 0;
-      const settled = setInterval(() => {
-        if (scrollY !== was && ++tries < 60) { was = scrollY; return; }
-        clearInterval(settled);
-        const t = $('h3', goal), r = t.getBoundingClientRect();
-        if (r.top < 0 || r.bottom > innerHeight) return;
-        t.animate({ transform: ['none', 'translateY(-9px)', 'none'], easing: ['cubic-bezier(.2,.8,.4,1)', 'cubic-bezier(.5,0,.6,1.6)'] }, 560);
-        net.wave(r.left + 40, r.top + r.height / 2, 7);
-      }, 90);
+    for (const a of $$('a[href^="#"]')) on(a, 'click', async () => {
+      let y;
+      do { y = scrollY; await wait(120); } while (y !== scrollY);                                       // until the page has stopped
+      const title = $('h3', $(a.hash)), r = title.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) return;
+      play(title, { transform: ['none', 'translateY(-9px)', 'none'], easing: ['cubic-bezier(.2,.8,.4,1)', 'cubic-bezier(.5,0,.6,1.6)'] }, { duration: 560 });
+      wave(r.left + 40, r.top + r.height / 2, 7);
     });
 
-    /* ------------------------------------------------------------------
-       Pictures
-       ------------------------------------------------------------------ */
-    // a soft placeholder until each picture is ready
+    /* ---------- pictures ---------- */
+    const loaded = img => new Promise(done => img.complete ? done() : on(img, 'load error', done));
     for (const box of $$('.logo-square, .img-card, .photo')) {
       const img = $('img', box);
-      if (img.complete && img.naturalWidth) continue;
+      if (img.complete) continue;
       box.classList.add('waiting');
-      const ready = () => { if (!box.classList.contains('waiting')) return; box.classList.remove('waiting'); if (!calm) img.animate({ opacity: [0, 1] }, { duration: 420, easing: 'ease-out' }); };
-      img.addEventListener('load', ready, { once: true }); img.addEventListener('error', ready, { once: true });
+      loaded(img).then(() => { box.classList.remove('waiting'); play(img, { opacity: [0, 1] }, { duration: 420 }); });
     }
-
     // the goniometer's raw photo is wiped away by a scan line, leaving the processed picture
-    const raw = $('.img-card .raw');
-    if (calm) raw.remove();
-    else {
-      const card = raw.parentElement, beam = card.appendChild(make('i', { className: 'scan' }));
-      raw.style.visibility = 'visible';
-      new IntersectionObserver(([e], eye) => {
-        if (!e.isIntersecting) return;
-        eye.disconnect();
-        const how = { duration: 1700, delay: 900, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'both' };
-        raw.animate({ clipPath: ['inset(0 0 0 0%)', 'inset(0 0 0 100%)'] }, how);
-        setTimeout(() => { beam.style.visibility = 'visible'; }, how.delay);
-        beam.animate({ left: ['0%', '100%'] }, how).finished.then(() => { beam.remove(); raw.remove(); }, () => { });
-      }, { threshold: .8 }).observe(card);
+    const meter = $('[data-images]');
+    if (!calm) {
+      meter.append(make('img', { className: 'raw', alt: '', src: JSON.parse(meter.dataset.images)[1].src }));
+      new IntersectionObserver(([e], eye) => { if (e.isIntersecting) { meter.classList.add('scan'); eye.disconnect(); } }, { threshold: .8 }).observe(meter);
     }
+    // the diffraction gif rests on its first frame
+    const saed = $('#saed'), film = $('img', saed);
+    loaded(film).then(() => {
+      const still = make('canvas', { className: 'still', width: film.naturalWidth, height: film.naturalHeight });
+      still.getContext('2d').drawImage(film, 0, 0);
+      saed.append(still);
+      on(saed, 'pointerenter', () => { film.src = film.src; });                                         // it always plays from the start
+      if (!mouseLike) new IntersectionObserver(([e]) => saed.classList.toggle('playing', e.isIntersecting), { threshold: .75 }).observe(saed);
+    });
 
-    // the diffraction gif: still on its first frame, playing while you point at it (or while it is on screen, on a phone)
-    async function firstFrame(blob) {
-      const bitmap = await createImageBitmap(blob), c = make('canvas', { width: bitmap.width, height: bitmap.height });
-      c.getContext('2d').drawImage(bitmap, 0, 0);
-      return c.toDataURL('image/png');
-    }
-    const gifs = new Map();
-    for (const el of $$('.img-gif-poster')) {
-      const img = $('img', el), url = el.dataset.gif;
-      fetch(url).then(r => r.blob()).then(async blob => {
-        img.src = await firstFrame(blob);
-        gifs.set(url, URL.createObjectURL(blob));
-        if (calm) return;
-        const live = make('img', { className: 'live', alt: '' }); live.setAttribute('aria-hidden', 'true'); el.append(live);
-        const start = () => { live.src = gifs.get(url); live.classList.add('on'); }, stop = () => live.classList.remove('on');
-        if (mouseLike) { el.addEventListener('pointerenter', start); el.addEventListener('pointerleave', stop); el.addEventListener('focus', start); el.addEventListener('blur', stop); }
-        else new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop(), { threshold: .75 }).observe(el);
-      }).catch(() => { });                                                            // opened straight from a folder: the gif simply plays, as before
-    }
+    /* ---------- the goniometer ----------
+       Hold the button and the plunger goes down; let go early and the drop is drawn back up. A full microlitre falls and settles
+       with its volume unchanged, and the drawing gives way to the real photo, where the same drop sits in the same place. */
+    const rig = $('#rig'), hold = $('#hold'), drop = $('.drop', rig), lift = new Spring(48, 60, 13), plunger = new Spring(0, 200, 26);
+    const TIP = 40, TABLE = 311, R = 43.9, REST = 60;                                                   // measured off the photo
+    let stage = 'ready', full = .03, held = false, y, vy, t;
 
-    /* ------------------------------------------------------------------
-       The pop-up
-       ------------------------------------------------------------------ */
-    const overlay = document.getElementById('overlay');
-    const zoomPanel = document.getElementById('zoomPanel');
-    const zoomContent = document.getElementById('zoomContent');
-    const zoomTitle = document.getElementById('zoomTitle');
-    const zoomSub = document.getElementById('zoomSub');
-    const zoomClose = document.getElementById('zoomClose');
-    const overlayBackdrop = document.getElementById('overlayBackdrop');
-    const prevBtn = document.getElementById('prevImgBtn');
-    const nextBtn = document.getElementById('nextImgBtn');
-    const headerDownload = document.getElementById('headerDownload');
-    zoomPanel.tabIndex = -1;
-
-    let gallery = [];
-    let galleryIndex = 0;
-    let source = null, opener = null, busy = false;                                   // what the pop-up grew out of
-
-    const detailsMap = {
-      "irradiant": {
-        "title": "Research Assistant",
-        "subtitle": "Irradiant Technologies Inc.",
-        "date": "05/2026 – 09/2026 • Waltham, MA",
-        "items": [
-          "Took lead and implemented automation robot for overnight lab operations to reduce turn around time of contract deliverables.",
-          "Assisted in synthesis and characterization of samples at Harvard and MIT.",
-          "Researched varying novel methods of 3D printing structures using Two Photon Lithography (TPL).",
-          "Utilized the X-Tool for creating patterns and samples with laser ablation.",
-          "Modified and printed CAD models to be used for automated pipetting."
-        ]
-      },
-      "york": {
-        "title": "Research Assistant",
-        "subtitle": "York University",
-        "date": "01/2026 – 04/2026 • Toronto, ON",
-        "items": [
-          "Assisted in conducting Carbon Capture Utilization Storage (CCUS) experiments using customized Electrochemically Mediated Amine Regeneration (EMAR) system.",
-          "Assembled the apparatus and tested Nanoparticle Tracking Analysis (NTA) using Dynamic Light Scattering (DLS).",
-          "Conducted literature research for EMAR and NTA.",
-          "Supported keeping stock of lab supplies for daily operation."
-        ]
-      },
-      "h2nano": {
-        "title": "Material Science Specialist",
-        "subtitle": "H2nano",
-        "date": "09/2024 – 04/2025 • Kitchener, ON",
-        "items": [
-          "Lead a project on synthesizing hydrophilic coatings on photocatalysts",
-          "Compiled and analyzed data, reviews and project plans for weekly meetings",
-          "Designed and printed 3D CAD models for instrumentation (contact angle goniometer)",
-          "Conducted multiple material characterizations through numerous methods (UV-Vis, SEM, FTIR, COD) for semiconductors and nanoparticles",
-          "Processed weather data through collaborative Python projects"
-        ]
-      },
-      "smartlab": {
-        "title": "Lab Assistant",
-        "subtitle": "SMART - Lab, University of Waterloo",
-        "date": "01/2024 – 04/2024 • Waterloo, ON",
-        "items": [
-          "Co-authored published research papers",
-          "Participated in projects creating hydrogels for soft body robotics",
-          "Synthesized and characterized hydrogels with nanocomposites (Crystal Nanocellulose, Iron Oxide nanoparticles)",
-          "Designed and printed 3D CAD models for extrusion & DLP 3D printing",
-          "Shape-change programming of hydrogels via chemistry gradients",
-          "Debriefed projects in conference meetings to ensure intercommunication",
-          "Took stock of chemicals and created product comparison charts"
-        ]
-      },
-      "avanade": {
-        "title": "Concept Designer (Azure Engineering)",
-        "subtitle": "Avanade",
-        "date": "06/2023 – 08/2023 • Hamilton, ON (Remote)",
-        "items": [
-          "Created prototype AI solutions using Azure services to help prevent financial frauds against older adults",
-          "Learned and assessed AZ-900 and AI-900 through exams",
-          "Gained deep understanding of Azure Cloud Services, Machine Learning, and AI"
-        ]
-      },
-      "amazon": {
-        "title": "Warehouse Associate",
-        "subtitle": "Amazon",
-        "date": "06/2022 – 09/2022 • Hamilton, ON",
-        "items": [
-          "Collaborated to store, organize and deliver items to residents and other warehouses",
-          "Practiced time management and spatial cognition to stock 150+ items/hour"
-        ]
-      },
-      "education-full": {
-        "title": "Honours Nanotechnology Engineering",
-        "subtitle": "University of Waterloo",
-        "date": "09/2022 – Present • Waterloo, ON",
-        "items": [
-          "Wrote technical lab reports on effects of nanofillers on nanocomposites' mechanical and thermal properties",
-          "Conducted impact and tensile tests, Differential Scanning Calorimetry (DSC), Thermogravimetric Analysis (TGA), and Atomic Force Microscopy (AFM); isolated target products from solutions",
-          "Synthesized nano silver particles to determine effectiveness against elimination of micro-organisms",
-          "Knowledge of circuits and electromagnetism concepts; COMSOL simulation; oscilloscope, soldering, circuit building",
-          "Characterized materials through variety of instrumental methods including SEM",
-          "Synthesized silicon wafers through PVD and Lithography to perform Ellipsometry; acquainted with MOSFETs and fundamentals of nanoelectronics; hands-on photonics labs"
-        ]
-      },
-      "research": {
-        "title": "Shape-change programming of zwitterionic hydrogels (Co-authored)",
-        "subtitle": "Surface-energy directed chemical gradients — DMAPS / MAA",
-        "date": "Published 2026",
-        "items": [
-          "Characterized with SEM, fluorescence imaging; combined with COMSOL to validate mechanisms.",
-          "Programmed bending and complex shape morphing via surface-energy directed monomer migration.",
-          "Video demonstration included (Hydrogel Demo Vid)"
-        ],
-        "long_description": "This project developed a method to program shape-change in zwitterionic hydrogels by directing monomer migration using surface energy contrasts (DMAPS/MAA). The technique yields reproducible, pH-responsive gradients that produce rapid and programmable bending and 2D→3D transformations. The approach includes imaging, compositional analysis, and COMSOL modeling to support the mechanism and potential soft-robotics applications."
-      }
+    const hanging = (r, tip) => {
+      const [a, b, c] = [.34, .44, 1.24].map(k => tip + r * k);
+      return `M-8 ${tip}C-8 ${a} ${-r} ${b} ${-r} ${c}a${r} ${r} 0 0 0 ${2 * r} 0C${r} ${b} 8 ${a} 8 ${tip}Z`;
     };
+    const falling = (rx, ry) => `M${-rx} ${y}a${rx} ${ry} 0 0 1 ${2 * rx} 0a${rx} ${ry} 0 0 1 ${-2 * rx} 0Z`;
+    function sitting(height) {                                                                          // a cap of the same volume, whatever its height
+      const a = Math.sqrt(Math.max(30, (8 * R ** 3 / height - height ** 2) / 3)), r = (a * a + height ** 2) / (2 * height);
+      return `M${-a} ${TABLE}A${r} ${r} 0 ${height > a ? 1 : 0} 1 ${a} ${TABLE}Z`;
+    }
+    function drip(dt) {
+      if (stage === 'ready') full = clamp(full + (held ? dt / 1.15 : -dt / .4), .03, 1);
+      lift.to = stage === 'ready' ? 0 : 48; lift.step(dt);
+      plunger.to = full; plunger.step(dt);
+      let shape = sitting(REST);
+      if (stage === 'ready') {
+        shape = hanging(R * Math.cbrt(full), TIP - lift.x);                                             // the radius grows with the cube root of the volume
+        if (full === 1) { stage = 'falling'; held = false; y = TIP + R * 1.24; vy = 0; navigator.vibrate?.(8); }
+      } else if (stage === 'falling') {
+        vy += 2300 * dt; y += vy * dt;
+        const k = clamp(vy / 5200, 0, .16);
+        shape = falling(R * (1 - k / 2), R * (1 + k));
+        if (y + R * (1 + k) >= TABLE) {
+          const r = drop.getBoundingClientRect();
+          stage = 'settling'; t = 0; shape = sitting(REST + 27);
+          wave(r.left + r.width / 2, r.bottom, 10);
+        }
+      } else if (stage === 'settling') {
+        t += dt;
+        shape = sitting(REST + 27 * Math.exp(-3.6 * t) * Math.cos(15.5 * t));
+        if (t > 1.25) develop();
+      }
+      drop.setAttribute('d', shape);
+      rig.style.setProperty('--push', plunger.x); rig.style.setProperty('--lift', lift.x);
+      hold.style.setProperty('--got', stage === 'ready' && full > .03 ? full : 0);
+      const resting = stage === 'photo' || stage === 'ready' && !held && full === .03;
+      return !resting || !plunger.still || !lift.still;
+    }
+    function say(label, caption) { $('span', hold).textContent = label; $('#caption').textContent = caption; }
+    function develop() { stage = 'photo'; full = 1; rig.classList.add('shot'); say('Wipe it, go again', 'Raw image from goniometer'); }
+    function wipe() { stage = 'ready'; full = .03; rig.classList.remove('shot'); say('Hold to drop 1 µL', ''); }
+    function press() {
+      if (stage === 'photo') wipe(); else if (calm) develop(); else held = true;
+      move(drip);
+    }
+    let used = false;                                                                                   // this press was already handled as a hold
+    on(hold, 'pointerdown', e => { if (!e.button) { hold.setPointerCapture(e.pointerId); used = true; press(); } });
+    on(hold, 'keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } });
+    on(hold, 'keyup', e => { if (e.key === ' ') e.preventDefault(); });
+    on(hold, 'pointerup pointercancel keyup blur', () => { held = false; });
+    on(hold, 'click', () => {                                                                           // a screen reader's press does it all at once
+      if (!used && stage === 'ready') develop(); else if (!used && stage === 'photo') wipe();
+      used = false; move(drip);
+    });
+    on(hold, 'contextmenu', e => e.preventDefault());
+
+    /* ---------- the pop-up ---------- */
+    const overlay = $('#overlay'), panel = $('.zoom-panel'), shade = $('.shade'), content = $('#zoomContent');
+    let gallery = [], shown = 0, source, busy = false;
 
     // where the panel starts from (or goes back to): the pressed card, picture or button
-    function seat(r) {
-      const p = zoomPanel.getBoundingClientRect(), s = r.width / p.width, cut = Math.max(-80, p.height - r.height / s);
-      return { transform: `translate(${r.left - p.left}px, ${r.top - p.top}px) scale(${s})`, clipPath: `inset(-80px -80px ${cut}px -80px round ${Math.min(40, 14 / s)}px)` };
+    function seat() {
+      const r = source.getBoundingClientRect(), p = panel.getBoundingClientRect(), s = r.width / p.width;
+      return {
+        transform: `translate(${r.left - p.left}px, ${r.top - p.top}px) scale(${s})`,
+        clipPath: `inset(-80px -80px ${Math.max(-80, p.height - r.height / s)}px -80px round ${Math.min(40, 14 / s)}px)`,
+      };
     }
     const FREE = { transform: 'none', clipPath: 'inset(-80px -80px -80px -80px round 14px)' };
-    const isCard = el => el && el.matches('.experience-card, .img-card');
 
-    function openOverlay(title, content, opts) {
-      if (busy || overlay.classList.contains('show')) return;                          // one at a time
-      opts = opts || {};
-      zoomTitle.textContent = title || 'Preview';
-      zoomSub.textContent = 'Click outside or press Esc to close';
-      zoomContent.innerHTML = '';
-      gallery = [];
-      galleryIndex = 0;
-
-      if (!opts.expandWidth) zoomPanel.style.width = '';
-      else zoomPanel.style.width = 'min(98%, 1200px)';
-
-      headerDownload.style.display = 'none';
-      headerDownload.href = '#';
-      headerDownload.removeAttribute('download');
-      prevBtn.style.display = 'none';
-      nextBtn.style.display = 'none';
-
-      if (Array.isArray(content)) {
-        gallery = content.slice();
-        renderGalleryImage(0);
-      } else if (typeof content === 'string') renderSingle(content);
-      else zoomContent.appendChild(content);
-
-      if (opts.sub) zoomSub.textContent = opts.sub;
-      if (opts.download) {
-        headerDownload.href = opts.download.href; headerDownload.textContent = opts.download.label || 'Download';
-        if (opts.download.name) headerDownload.setAttribute('download', opts.download.name);
-        headerDownload.style.display = 'inline-block';
-      }
-
-      source = opts.from || null; opener = document.activeElement;
-      const first = $('img', zoomContent);
-      if (!first || first.complete) return rise();
-      busy = true;                                                                    // let the picture arrive first, but not for long
-      Promise.race([first.decode().catch(() => { }), wait(260)]).then(() => { busy = false; rise(); });
-    }
-
-    function rise() {
-      overlay.classList.add('show'); overlay.setAttribute('aria-hidden', 'false');
-      zoomPanel.classList.add('show'); zoomPanel.scrollTop = 0;
+    async function open(from, title, sub, what, link) {
+      if (busy || overlay.open) return;
+      busy = true; source = from; shown = 0;
+      gallery = Array.isArray(what) ? what : [];
+      $('#zoomTitle').textContent = gallery[0]?.title ?? title;
+      $('#zoomSub').textContent = sub ?? 'Click outside or press Esc to close';
+      $('#headerDownload')?.remove();
+      if (link) $('#zoomClose').before(make('a', { id: 'headerDownload', target: '_blank', rel: 'noreferrer', ...link }));
+      for (const b of $$('.arrow')) b.hidden = gallery.length < 2;
+      content.replaceChildren(gallery.length ? slide(gallery[0]) : what);
+      await Promise.race([$('img', content)?.decode().catch(() => { }), wait(260)]);                    // let the picture arrive first, but not for long
+      overlay.showModal();
+      panel.focus({ preventScroll: true }); panel.scrollTop = 0;
       document.body.style.overflow = 'hidden';
-      for (const el of document.body.children) if (el !== overlay && el.tagName !== 'SCRIPT') el.inert = true;
-      zoomPanel.focus({ preventScroll: true });
-      net.pause(true);
-      if (calm) return;
-      overlayBackdrop.animate({ opacity: [0, 1] }, { duration: 320, easing: 'ease-out' });
-      const r = source?.getBoundingClientRect();
-      if (r) {
-        zoomPanel.animate([seat(r), FREE], { duration: SOFT.duration * .8, easing: SOFT.easing });
-        if (isCard(source)) source.style.opacity = 0;                                 // the card itself is what opened
-        else zoomPanel.animate({ opacity: [0, 1, 1, 1] }, 420);
-      }
-      $$('.exp-list-item, .detail-text li, .detail-text p', zoomContent).forEach((el, i) => play(el, { opacity: [0, 1], transform: ['translateY(20px)', 'none'] }, { ...GLIDE, duration: 560, delay: 90 + i * 45 }));
-      const logo = $('.logo-square', zoomContent); if (logo) play(logo, { scale: [.6, 1], rotate: ['-10deg', '0deg'] }, { ...POP, delay: 50 });
-      $$('.study-left > *', zoomContent).forEach((el, i) => play(el, { opacity: [0, 1], transform: ['translateY(26px)', 'none'] }, { ...GLIDE, duration: 600, delay: 80 + i * 70 }));
+      paused = true; busy = false;
+      play(shade, { opacity: [0, 1] }, { duration: 320 });
+      play(panel, [seat(), FREE], { ...SOFT, duration: SOFT.duration * .8 });
+      if (from.matches('.card, .img-card')) from.style.opacity = 0;                                     // the card itself is what opened
+      else play(panel, { opacity: [0, 1, 1, 1] }, { duration: 420 });
+      $$('li, .study-left > *, .study-right > *', content).forEach((el, i) => enter(el, 'translateY(20px)', { ...GLIDE, duration: 580 }, 90 + i * 45));
+      const logo = $('.logo-square', content);
+      if (logo) enter(logo, 'rotate(-10deg) scale(.6)', POP, 50);
     }
-
-    function closeOverlay() {
-      if (!overlay.classList.contains('show') || busy) return;
+    async function shut() {
+      if (busy || !overlay.open) return;
       busy = true;
-      const from = source;
-      const done = () => {
-        busy = false;
-        overlay.classList.remove('show'); overlay.setAttribute('aria-hidden', 'true');
-        zoomPanel.classList.remove('show');
-        zoomContent.innerHTML = '';
-        gallery = [];
-        galleryIndex = 0;
-        document.body.style.overflow = '';
-        headerDownload.style.display = 'none';
-        zoomPanel.style.width = '';
-        for (const el of document.body.children) el.inert = false;
-        if (from) { from.style.opacity = ''; from.skin?.(0); }
-        opener?.focus?.({ preventScroll: true });
-        net.pause(false);
-      };
-      $('video', zoomContent)?.pause();
-      if (calm) return done();
-      const r = from?.getBoundingClientRect(), near = r && r.width && r.bottom > 0 && r.top < innerHeight;
+      $('video', content)?.pause();
+      const r = source.getBoundingClientRect(), near = r.bottom > 0 && r.top < innerHeight;
       const how = { duration: 380, easing: 'cubic-bezier(.45,0,.15,1)', fill: 'forwards' };
-      const back = zoomPanel.animate(near ? [FREE, seat(r)] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.96)', opacity: 0 }], how);
-      const fade = overlayBackdrop.animate({ opacity: [1, 0] }, { ...how, duration: 340 });
-      let thin;
+      play(shade, { opacity: [1, 0] }, { ...how, duration: 340 });
       if (near) {
-        thin = zoomPanel.animate({ opacity: [1, 0] }, { duration: 170, delay: 210, easing: 'linear', fill: 'forwards' });
-        if (isCard(from)) from.animate({ opacity: [0, 1] }, { duration: 170, delay: 190, fill: 'forwards' }).finished.then(a => { from.style.opacity = ''; a.cancel(); }, () => { });
+        play(panel, { opacity: [1, 0] }, { duration: 170, delay: 210, fill: 'forwards' });
+        play(source, { opacity: [getComputedStyle(source).opacity, 1] }, { duration: 170, delay: 190, fill: 'both' });
       }
-      back.finished.then(() => { done(); back.cancel(); fade.cancel(); thin?.cancel(); }, done);
+      await play(panel, near ? [FREE, seat()] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.96)', opacity: 0 }], how).finished.catch(() => { });
+      overlay.close();
     }
+    on(overlay, 'cancel', e => { e.preventDefault(); shut(); });
+    on(overlay, 'close', () => {
+      for (const el of [panel, shade, source]) for (const a of el.getAnimations()) a.cancel();
+      source.style.opacity = '';
+      for (const link of $$('a.fills')) link.style.setProperty('--got', 0);
+      document.body.style.overflow = ''; content.replaceChildren();
+      paused = busy = false;
+      if (!calm) move(network);
+    });
+    for (const el of [shade, $('#zoomClose')]) on(el, 'click', shut);
 
-    // one picture on its slide; it can be dragged, and a flick in a gallery moves on to the next one
-    function slideFor(url, title) {
-      const img = make('img', { src: url, className: 'zoom-img', alt: title || 'Preview', draggable: false });
+    // one picture; it can be dragged, and a flick in a gallery moves on to the next one
+    function slide({ src, title, caption }) {
+      const img = make('img', { src, alt: title, className: 'zoom-img', draggable: false });
       grabbable(img, (dx, v) => {
-        if (gallery.length < 2 || !(Math.abs(dx) > 110 || Math.abs(dx) > 26 && Math.abs(v) > .45)) return false;
-        go(dx < 0 ? 1 : -1); return true;
+        const away = gallery.length > 1 && (Math.abs(dx) > 110 || Math.abs(dx) > 26 && Math.abs(v) > .45);
+        if (away) turn(dx < 0 ? 1 : -1);
+        return away;
       });
-      return make('div', { className: 'slide' }, img);
+      return make('div', { className: 'slide' }, img, ...(caption ? [make('p', { className: 'cite', textContent: caption })] : []));
     }
-    function renderSingle(url) {
-      zoomContent.replaceChildren(slideFor(url, zoomTitle.textContent));
-    }
-    function renderGalleryImage(index, dir) {
-      if (!gallery || gallery.length === 0) return;
-      prevBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
-      nextBtn.style.display = gallery.length > 1 ? 'inline-block' : 'none';
-
-      const item = gallery[index];
-      zoomTitle.textContent = item.title || zoomTitle.textContent || '';
-      const old = $('.slide:not(.out)', zoomContent), slide = slideFor(item.src, item.title);
-      if (!old || !dir || calm) return zoomContent.replaceChildren(slide);
-
-      const img = $('img', slide), h0 = zoomContent.offsetHeight, was = $('img', old);
-      const swap = () => {
-        const held = was.style.transform || 'translate(0px,0px) rotate(0deg)', far = innerWidth * .55;
-        old.classList.add('out'); zoomContent.append(slide);
-        const h1 = zoomContent.offsetHeight;
-        zoomContent.animate({ height: [h0 + 'px', h1 + 'px'], minHeight: ['0px', '0px'] }, { duration: 420, easing: 'cubic-bezier(.3,0,.1,1)' });
-        was.animate({ transform: [held, `translate(${-dir * far}px,30px) rotate(${-dir * 13}deg)`], opacity: [1, 1, 0] }, { duration: 400, easing: 'cubic-bezier(.35,.1,.7,.6)', fill: 'forwards' }).finished.then(() => old.remove(), () => { });
-        img.animate({ transform: [`translate(${dir * far * .8}px,0) rotate(${dir * 9}deg)`, 'none'], opacity: [0, 1, 1] }, SOFT);
-        old.style.pointerEvents = 'none';
-      };
-      Promise.race([img.decode().catch(() => { }), wait(300)]).then(swap);
-    }
-    function go(step) {
+    async function turn(way) {
       if (gallery.length < 2) return;
-      galleryIndex = (galleryIndex + step + gallery.length) % gallery.length;
-      renderGalleryImage(galleryIndex, step);
+      shown = (shown + way + gallery.length) % gallery.length;
+      const old = $('.slide:not(.out)', content), next = slide(gallery[shown]), was = $('img', old), now = $('img', next);
+      const height = content.offsetHeight, far = innerWidth * .55;
+      $('#zoomTitle').textContent = gallery[shown].title;
+      await Promise.race([now.decode().catch(() => { }), wait(300)]);
+      old.classList.add('out'); content.append(next);
+      play(content, { height: [height + 'px', content.offsetHeight + 'px'], minHeight: ['0px', '0px'] }, { duration: 420, easing: 'cubic-bezier(.3,0,.1,1)' });
+      enter(now, `translate(${way * far * .8}px,0) rotate(${way * 9}deg)`, SOFT);
+      const gone = { transform: [was.style.transform || 'none', `translate(${-way * far}px,30px) rotate(${-way * 13}deg)`], opacity: [1, 1, 0] };
+      await play(was, gone, { duration: 400, easing: 'cubic-bezier(.35,.1,.7,.6)', fill: 'forwards' }).finished;
+      old.remove();
     }
+    on($('#prevImgBtn'), 'click', () => turn(-1));
+    on($('#nextImgBtn'), 'click', () => turn(1));
+    on(overlay, 'keydown', e => { if (e.key === 'ArrowLeft') turn(-1); if (e.key === 'ArrowRight') turn(1); });
 
-    zoomClose.addEventListener('click', closeOverlay);
-    overlayBackdrop.addEventListener('click', closeOverlay);
-    window.addEventListener('keydown', function(e){
-      if (e.key === 'Escape') closeOverlay();
-      if (e.key === 'ArrowLeft') go(-1);
-      if (e.key === 'ArrowRight') go(1);
-    });
-    prevBtn.addEventListener('click', () => go(-1));
-    nextBtn.addEventListener('click', () => go(1));
-
-    // Enter and Space work on everything that acts as a button
-    for (const el of $$('[role="button"]')) el.addEventListener('keydown', ev => { if (ev.target === el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); el.click(); } });
-
-    const CITE = 'N. Bouzari et al., "Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy", 2026. DOI:10.1039/D5TA08956E';
-    document.querySelectorAll('.img-placeholder').forEach(function(el){
-      el.addEventListener('click', function(ev){
-        ev.stopPropagation();
-        const title = el.dataset.title || 'Preview';
-        if (el.closest('#research')) {
-          const img = $('img.thumb', el), large = slideFor(img.src, img.alt);
-          const caption = make('div', { textContent: CITE });
-          caption.style.cssText = 'font-size:13px;color:var(--muted);text-align:center;margin-top:6px;font-style:italic';
-          const wrap = make('div', { className: 'captioned' }, large, caption);
-          wrap.style.cssText = 'width:100%;display:flex;flex-direction:column;align-items:center;gap:10px';
-          openOverlay('Hydrogel — image', wrap, { from: el, sub: 'N. Bouzari et al. — 2026' });
-        }
-        else if (el.dataset.images) openOverlay(title, JSON.parse(el.dataset.images), { from: el });
-        else if (el.dataset.gif) openOverlay(title, gifs.get(el.dataset.gif) || el.dataset.gif, { from: el });
-        else openOverlay(title, $('img', el).src, { from: el });
-      });
-    });
-
-    /* ---- the full descriptions ---- */
+    // what each card and picture opens
     const PAPER = './Shape-change programming of zwitterionic hydrogels via chemical gradients directed by surface energy.pdf';
-    let paper = { href: 'https://doi.org/10.1039/D5TA08956E', label: 'Read the paper' };   // used until (or unless) the PDF is found next to this page
-    function buildDetailOverlay(detailKey, logoSrc) {
-      const info = detailsMap[detailKey];
-      const wrapper = make('div', { className: 'detail-wrap' });
-      wrapper.style.cssText = 'width:100%;box-sizing:border-box;background:transparent;padding:6px 0';
+    let paper = { href: 'https://doi.org/10.1039/D5TA08956E', textContent: 'Read the paper' };          // until (or unless) the PDF is found next to this page
+    on($('#research'), 'pointerenter', () => fetch(PAPER, { method: 'HEAD' }).then(r => {
+      if (r.ok && /pdf/.test(r.headers.get('content-type'))) paper = { href: PAPER, download: 'Shape-change_hydrogels_2026.pdf', textContent: 'Download' };
+    }, () => { }), { once: true });
 
-      if (detailKey === 'research') {
-        const left = make('div', { className: 'study-left' });
-        left.style.cssText = 'display:flex;flex-direction:column;gap:12px;align-items:stretch';
-        const img = make('img', { src: './Hydrogel%20Demo%20Pic.jpg', alt: 'Hydrogel Demo Pic' });
-        img.style.cssText = 'width:100%;height:auto;border-radius:10px;object-fit:cover';
-        const citation = make('div', { textContent: CITE });
-        citation.style.cssText = 'font-size:12px;color:var(--muted);margin-top:6px;font-style:italic';
-        const vid = make('video', { controls: true, playsInline: true, src: './Hydrogel%20Demo%20Vid.mp4' });
-        vid.style.cssText = 'width:100%;border-radius:10px;max-height:44vh';
-        left.append(img, citation, vid);
-
-        const right = make('div', { className: 'detail-text detail-scroll study-right' });
-        right.style.cssText = 'flex:1;padding-left:18px;display:flex;flex-direction:column;justify-content:center';
-        let paraHtml = '<p style="margin-bottom:14px; font-size:16px; line-height:1.6;">' + info.long_description + '</p>';
-        paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">Characterization combined SEM and fluorescence imaging with COMSOL simulations to validate the proposed mechanisms that drive monomer migration and shape transformation.</p>';
-        paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">The experimental protocol programs bending and complex shape morphing by establishing surface-energy directed monomer gradients (DMAPS/MAA), enabling reliable 2D→3D transformations useful for soft-robotics and responsive devices.</p>';
-        paraHtml += '<p style="margin-bottom:12px; font-size:15.5px; line-height:1.6;">A short video demonstration illustrates the imaging rig, the staged experiments, and representative results (Hydrogel Demo Vid).</p>';
-        right.innerHTML = paraHtml;
-        wrapper.append(left, right);
-        return wrapper;
+    on(document, 'click', e => {
+      if (e.target.closest('a')) return;                                                                // the paper's own link just opens the paper
+      const pic = e.target.closest('.img-card'), card = e.target.closest('.experience-card'), inner = card && $('template', card).content;
+      if (pic) {
+        const { images, title, sub } = pic.dataset;
+        open(pic, title, sub, images ? JSON.parse(images) : [{ src: $('img', pic).src, title, caption: sub && $('.cite', inner).textContent }]);
+      } else if (card) {
+        const text = inner.cloneNode(true), logo = $('.logo-square', card)?.cloneNode(true), study = $('.study-left', text);
+        const detail = make('div', { className: 'detail' }, ...(study ? [text] : [...(logo ? [logo] : []), make('ul', {}, text)]));
+        const { title = $('h4', card).textContent, sub = $$('.head p', card).map(p => p.textContent).join(' • ') } = card.dataset;
+        open(card, title, sub, detail, study && paper);
       }
-
-      if (logoSrc) {
-        const left = make('div', {}, make('div', { className: 'logo-square' }, make('img', { src: logoSrc, alt: 'Logo' })));
-        left.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;justify-content:center;margin-right:16px';
-        wrapper.append(left);
-      }
-      const right = make('div', { className: 'detail-text detail-scroll' });
-      const list = make('ul', {}, ...info.items.map(item => {
-        const li = make('li', { className: detailKey === 'education-full' ? '' : 'exp-list-item', textContent: item });
-        li.style.marginBottom = '10px';
-        return li;
-      }));
-      list.style.cssText = 'margin-top:0;padding-left:18px';
-      right.append(list); wrapper.append(right);
-      return wrapper;
-    }
-
-    document.querySelectorAll('.experience-card').forEach(function(card){
-      card.addEventListener('click', function(e){
-        if (e.target.closest('a')) return;                                            // the paper's own link just opens the paper
-        const key = card.dataset.fullId, info = detailsMap[key], logo = $('.logo-square img', card), study = key === 'research';
-        openOverlay(info.title, buildDetailOverlay(key, logo && logo.src), {
-          from: card, expandWidth: study, sub: info.subtitle + ' • ' + info.date, download: study ? paper : null
-        });
-      });
     });
-    // is the paper's PDF there? then the button downloads it, as it was meant to
-    $('[data-full-id="research"]').addEventListener('pointerenter', () => {
-      fetch(PAPER, { method: 'HEAD' }).then(r => { if (r.ok && /pdf/.test(r.headers.get('content-type') || '')) paper = { href: PAPER, name: 'Shape-change_hydrogels_2026.pdf' }; }).catch(() => { });
-    }, { once: true });
+    on(document, 'keydown', e => { if (e.target.matches('[role="button"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
 
-    /* ------------------------------------------------------------------
-       Resume and portfolio: the button fills as the file arrives, then the pages open out of it
-       ------------------------------------------------------------------ */
+    /* ---------- resume and portfolio: the button fills as the file arrives, then its pages open out of it ---------- */
     const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
-    let lib = null;
-    const reader = () => lib ||= import(LIB + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.mjs'; return m; });
-    const kept = new Map();
-    async function fetchFile(url, on) {
-      if (kept.has(url)) return kept.get(url);
-      const res = await fetch(url); if (!res.ok) throw new Error(res.status);
-      const size = +res.headers.get('content-length') || 0, parts = [], body = res.body.getReader();
-      let got = 0;
-      for (;;) {
-        const { done, value } = await body.read(); if (done) break;
-        parts.push(value); got += value.length; on(size ? Math.min(1, got / size) : 1 - 1 / (1 + got / 4e5));
-      }
-      const blob = new Blob(parts, { type: 'application/pdf' }); kept.set(url, blob);
-      return blob;
+    const files = {};
+    let lib, asked;
+    const reader = () => lib ??= import(LIB + 'pdf.min.mjs').then(
+      m => { m.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.mjs'; return m; }, e => { lib = null; throw e; });
+    const BONES = [34, 0, 88, 82, 90, 60, 0, 26, 86, 91, 78, 88, 40, 0, 30, 84, 90, 72, 87, 52, 0, 22, 90, 80, 66];      // line lengths in %; 0 is a gap
+    const bone = w => make('div', { className: w ? 'bone' : '', style: `width:${w}%; height:${w && w < 36 ? 2.6 : 1.5}%` });
+    const sheet = size => make('div', { className: 'page', style: `aspect-ratio:${size.width}/${size.height}` }, make('div', { className: 'bones' }, ...BONES.map(bone)));
+    for (const link of $$('a.fills')) {
+      const url = link.getAttribute('href'), title = link.dataset.title, fill = v => link.style.setProperty('--got', v);
+      const show = what => open(link, title, null, what, { href: url, download: '', textContent: 'Download' });
+      on(link, 'pointerenter focus', () => reader().catch(() => { }), { once: true });
+      on(link, 'click', async e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        for (const other of $$('a.fills')) other.style.setProperty('--got', 0);
+        asked = link;
+        try {
+          const { getDocument } = await reader(), task = files[url] ??= getDocument({ url, disableRange: true });
+          task.onProgress = p => { if (asked === link) fill(Math.min(1, p.loaded / (p.total || p.loaded + 4e5))); };
+          const doc = await task.promise, first = (await doc.getPage(1)).getViewport({ scale: 1 });
+          if (asked !== link) return;
+          fill(1); await wait(calm ? 0 : 360);
+          if (asked !== link) return;
+          const box = make('div', { className: 'pages', tabIndex: 0 }, sheet(first));
+          await show(box); await wait(260);
+          await draw(doc, box, title);
+        } catch {
+          // no reader here: show the file in the browser's own viewer
+          files[url] = null;
+          if (asked !== link) return;
+          const frame = make('iframe', { src: url, title, className: 'pages' });
+          if (overlay.open) content.replaceChildren(frame); else show(frame);
+        }
+      });
     }
-    const bones = () => make('div', { className: 'bones' }, ...[34, 0, 88, 82, 90, 60, 0, 26, 86, 91, 78, 88, 40, 0, 30, 84, 90, 72, 87, 52, 0, 22, 90, 80, 66].map(w => {
-      const b = make('div', { className: w ? 'sk' : '' }); b.style.cssText = `width:${w}%;height:${w && w < 36 ? 2.6 : 1.5}%`; return b;
-    }));
-    async function drawPages(box, blob, name) {
-      const { getDocument } = await reader(), doc = await getDocument({ data: await blob.arrayBuffer() }).promise;
-      for (let n = 1; n <= doc.numPages; n++) {
-        if (!box.isConnected) return;
-        const page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
-        const sheet = n === 1 ? box.firstElementChild : box.appendChild(make('div', { className: 'page' }, bones()));
-        sheet.style.aspectRatio = `${base.width}/${base.height}`;
-        const view = page.getViewport({ scale: Math.max(1400, sheet.clientWidth * Math.min(2, devicePixelRatio || 1)) / base.width });
-        const c = make('canvas', { width: view.width, height: view.height }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${name}, page ${n} of ${doc.numPages}`);
-        sheet.append(c);
-        await page.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
-        sheet.classList.add('ready');
-        for (const a of await page.getAnnotations()) if (a.url) {
-          const [x1, y1, x2, y2] = base.convertToViewportRectangle(a.rect), link = make('a', { href: a.url, target: '_blank', rel: 'noreferrer', ariaLabel: a.url });
-          link.style.cssText = `left:${Math.min(x1, x2) / base.width * 100}%;top:${Math.min(y1, y2) / base.height * 100}%;width:${Math.abs(x2 - x1) / base.width * 100}%;height:${Math.abs(y2 - y1) / base.height * 100}%`;
-          sheet.append(link);
+    async function draw(doc, box, name) {
+      for (let n = 1; n <= doc.numPages && box.isConnected; n++) {
+        const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), paper = n === 1 ? box.firstChild : sheet(base);
+        if (n > 1) box.append(paper);
+        const viewport = page.getViewport({ scale: Math.max(1400, paper.clientWidth * Math.min(2, devicePixelRatio)) / base.width });
+        const c = make('canvas', { width: viewport.width, height: viewport.height, role: 'img', ariaLabel: `${name}, page ${n} of ${doc.numPages}` });
+        await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+        paper.append(c);                                                                                // only now: Safari can lose strokes on a canvas that is already moving
+        paper.classList.add('ready');
+        play(c, { opacity: [0, 1] }, { duration: 450 });
+        for (const { url, rect } of await page.getAnnotations()) if (url) {
+          const [x1, y1, x2, y2] = base.convertToViewportRectangle(rect).map((v, i) => v / (i % 2 ? base.height : base.width) * 100);
+          const style = `left:${Math.min(x1, x2)}%; top:${Math.min(y1, y2)}%; width:${Math.abs(x2 - x1)}%; height:${Math.abs(y2 - y1)}%`;
+          paper.append(make('a', { href: url, target: '_blank', rel: 'noreferrer', ariaLabel: url, style }));
         }
       }
     }
-    let asked = 0;
-    function readable(link, title, fileName) {
-      link.classList.add('loads');
-      const fill = make('span', { className: 'fill' }, make('span', { className: 'lbl', textContent: link.textContent.trim() })); fill.setAttribute('aria-hidden', 'true'); link.append(fill);
-      link.skin = v => link.style.setProperty('--got', v);
-      let pending = false;
-      for (const type of ['pointerenter', 'focus']) link.addEventListener(type, () => reader().catch(() => { lib = null; }), { once: true });
-      link.addEventListener('click', async e => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault(); if (pending || overlay.classList.contains('show')) return; pending = true;
-        const url = link.getAttribute('href'), mine = ++asked;
-        let real = 0, shown = 0, full; const filled = new Promise(r => { full = r; });
-        const gauge = dt => { shown = Math.min(real, shown + dt * 2.8); link.skin(shown); if (shown >= 1) { full(); return false; } };
-        if (calm) full(); else move(gauge);
-        try {
-          reader().catch(() => { });
-          const blob = await fetchFile(url, v => { real = v; });
-          real = 1; await filled;
-          if (mine !== asked || overlay.classList.contains('show')) return link.skin(0);   // something else was opened meanwhile
-          const first = make('div', { className: 'page' }, bones()); first.style.aspectRatio = '612/792';
-          const box = make('div', { className: 'pages', tabIndex: 0 }, first);
-          openOverlay(title, box, { from: link, download: { href: url, name: fileName } });
-          await wait(calm ? 0 : 260);
-          await drawPages(box, blob, title);
-        } catch (err) {
-          // no reader here: show the file in the browser's own viewer, the way this page did before
-          moving.delete(gauge); link.skin(0);
-          if (mine !== asked) return;
-          const frame = make('iframe', { src: url, title }); frame.className = 'pages'; frame.style.border = 0;
-          if (overlay.classList.contains('show')) zoomContent.replaceChildren(frame);
-          else openOverlay(title, frame, { from: link, download: { href: url, name: fileName } });
-        } finally { pending = false; }
-      });
-    }
-    readable(document.getElementById('resumeLink'), 'Resume — Preview', 'Edward Hong Resume - 2026.pdf');
-    readable(document.getElementById('portfolioLink'), 'Portfolio — Preview', 'Edward Hong Portfolio - 2026.pdf');
 
-    /* ------------------------------------------------------------------
-       Light and dark: the new theme opens in a circle from the button
-       ------------------------------------------------------------------ */
-    const toggle = document.getElementById('darkToggle');
-    const toggleLabel = document.getElementById('darkToggleLabel');
-    const store = { get() { try { return localStorage.getItem('eh_portfolio_darkmode'); } catch { return null; } }, set(v) { try { localStorage.setItem('eh_portfolio_darkmode', v); } catch { } } };
-
-    function setDarkMode(on, persist) {
-      ROOT.classList.toggle('dark-mode', on);
-      if (persist) store.set(on ? '1' : '0');
-      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-      toggleLabel.textContent = on ? 'Light mode' : 'Dark mode';
-      net.look();
-    }
-    setDarkMode(store.get() === '1', false);
-
-    let swaps = 0, wanted = ROOT.classList.contains('dark-mode');
-    function flip() {
-      const on = wanted = !wanted;                                                    // what was asked for last, even if the page has not caught up
-      const r = toggle.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      net.wave(x, y, 13);
-      if (calm || !document.startViewTransition) return setDarkMode(on, true);
-      const mine = ++swaps;
-      ROOT.classList.add('swapping');
-      const change = document.startViewTransition(() => setDarkMode(on, true));
-      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      change.ready.then(() => ROOT.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => { });
-      change.finished.finally(() => { if (mine === swaps) ROOT.classList.remove('swapping'); });
-    }
-    toggle.addEventListener('click', flip);
-    // while the circle is still opening, the browser hands every press to the page itself: pick up the ones on the button
-    addEventListener('click', e => {
-      if (e.target !== ROOT || !ROOT.classList.contains('swapping')) return;
-      const r = toggle.getBoundingClientRect();
-      if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 3) flip();
-    });
-
-    /* ------------------------------------------------------------------
-       Start once Tailwind has laid the page out (or after a moment, if it cannot be reached)
-       ------------------------------------------------------------------ */
-    const began = performance.now();
-    (function start() {
-      const styled = getComputedStyle($('main')).maxWidth !== 'none';
-      if (!styled && performance.now() - began < 1500) return requestAnimationFrame(start);
-      ROOT.classList.remove('wait');
-      watch(!calm && scrollY < innerHeight * .5 ? 900 : 0); openPage();
-    })();
-  })();
+    /* ---------- start ---------- */
+    root.classList.remove('wait');
+    const top = scrollY < innerHeight / 2;
+    fit(); scatter(top && !calm);
+    began = performance.now(); move(network);
+    if (calm) move(drip); else reveal(top ? 900 : 0);
+    if (!calm && top) greet();
   </script>
 </body>
 </html>
